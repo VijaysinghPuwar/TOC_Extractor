@@ -25,6 +25,22 @@ public class PageException : Exception
         : base(message, innerException)
     {
     }
+
+    /// <summary>The site answered "too many requests" or a server error (HTTP 429, 5xx), as the browser source words it.</summary>
+    public bool IsSiteBusy =>
+        this.GetType() == typeof(PageException) && this.Message.EndsWith(", busy", StringComparison.Ordinal);
+
+    /// <summary>How long every reader of a busy site waits before trying it again, by attempt: 6s, 20s, 40s, then a minute.</summary>
+    public static TimeSpan BusyWait(int attempt) =>
+        TimeSpan.FromSeconds(attempt switch { <= 1 => 6, 2 => 20, 3 => 40, _ => 60 });
+
+    /// <summary>
+    /// Tries for a page the site keeps saying it is busy for, more than for a
+    /// dropped connection: on 2.6.11 five tries at 2 to 8 seconds apart lost
+    /// novelfire's chapter 777 to five 429s in a row. Six at
+    /// <see cref="BusyWait"/> spans about three minutes.
+    /// </summary>
+    public const int BusyAttempts = 6;
 }
 
 /// <summary>The page did not load, or a selector did not resolve, in time.</summary>

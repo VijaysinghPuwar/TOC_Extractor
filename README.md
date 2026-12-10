@@ -545,6 +545,19 @@ nothing is overwritten. The log mentions it.
 
 ## Version history
 
+**2.6.12** (2026-12-09)
+
+From a real 2.6.11 log (15,138 rows, 66 saves): 840 of 863 retries were
+novelfire.net answering HTTP 429.
+- Fixed: a 429 made only its own chapter wait, 2 to 8 seconds, while the other
+  books saving from the site kept their pace. Now every book reading the site
+  pauses together (6, 20, 40, then 60 seconds) and the pace slows, up to a page
+  every 15s, easing back after 10 pages in a row come through.
+- Fixed: a chapter refused five times in under a minute was lost. A busy
+  chapter is now tried six times over about three minutes.
+- Fixed: pages without their story served right after a busy spell were tried
+  once more within a second. They are now tried twice more, at 6 and 20 seconds.
+
 **2.6.11** (2026-11-18)
 
 From a real 2.6.10 log (36,210 rows, 124 saves): every retry recovered, and

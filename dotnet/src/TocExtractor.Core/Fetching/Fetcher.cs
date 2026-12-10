@@ -40,6 +40,9 @@ public sealed class Fetcher : IDisposable
     private readonly UrlGuard guard;
     private readonly FetchOptions options;
     private readonly RobotsPolicy? robots;
+    /// <summary>Retries for a page that came without its story while other chapters had it: at 6s, then 20s.</summary>
+    internal const int EmptyPageRetries = 2;
+
     private readonly RateLimiter limiter;
 
     // Set once any page in this run matched the selectors: from then on a
@@ -558,17 +561,47 @@ public sealed class Fetcher : IDisposable
                     return null;
                 }
                 catch (SelectorNotFoundException exception)
-                    when (attempt == 1 && Volatile.Read(ref this.selectorsMatched) == 1)
+                    when (attempt <= EmptyPageRetries && Volatile.Read(ref this.selectorsMatched) == 1)
                 {
                     // The same selectors found this run's other chapters, so the
                     // layout is right and this page came without its story: a
-                    // site's busy or error page, measured on a live run. Once
-                    // more, before a chapter is given up on.
-                    var backoff = this.Backoff(attempt);
+                    // site's busy or error page, measured on a live run. On
+                    // 2.6.11 novelfire served these right after its 429s, and
+                    // one retry within a second met another: seven chapters
+                    // lost in one evening. While the site is in a busy spell
+                    // this counts as one more refusal, so every reader waits;
+                    // otherwise only this chapter waits, as a page that truly
+                    // has no story should not hold up the rest.
+                    var wait = PageException.BusyWait(attempt);
+                    if (this.limiter.BusyPaceFor(host) is not null)
+                    {
+                        var pace = this.limiter.Busy(host, wait);
+                        this.Trace("retry", index, url, string.Create(
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            $"the page came without its story ({exception.Message}) while the site is busy; every page from it waits {wait.TotalSeconds:0}s, then one every {pace.TotalSeconds:0.#}s"));
+                    }
+                    else
+                    {
+                        this.Trace("retry", index, url, string.Create(
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            $"the page came without its story ({exception.Message}), though other chapters had it; trying again in {wait.TotalSeconds:0}s"));
+                        await this.sleep(wait, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    continue;
+                }
+                catch (PageException exception)
+                    when (exception.IsSiteBusy && attempt < Math.Max(this.options.Retries + 1, PageException.BusyAttempts))
+                {
+                    // Not this chapter's fault: the site asked for less. Every
+                    // reader of the site waits, so the refusal is not met by
+                    // the other books' next pages, and the pace slows until
+                    // pages come through again.
+                    var wait = PageException.BusyWait(attempt);
+                    var pace = this.limiter.Busy(host, wait);
                     this.Trace("retry", index, url, string.Create(
                         System.Globalization.CultureInfo.InvariantCulture,
-                        $"the page came without its story ({exception.Message}), though other chapters had it; trying again in {backoff.TotalSeconds:0.0}s"));
-                    await this.sleep(backoff, cancellationToken).ConfigureAwait(false);
+                        $"attempt {attempt} failed after {clock.Elapsed.TotalSeconds:0.0}s ({exception.Message}); every page from the site waits {wait.TotalSeconds:0}s, then one every {pace.TotalSeconds:0.#}s"));
                     continue;
                 }
                 catch (PageNotFoundException exception) when (attempt == 1)
@@ -593,7 +626,7 @@ public sealed class Fetcher : IDisposable
                 }
                 catch (PageException exception)
                 {
-                    if (attempt > this.options.Retries)
+                    if (exception.IsSiteBusy || attempt > this.options.Retries)
                     {
                         this.RecordFailure(progress, index, url, exception, attempt);
                         return null;
@@ -620,6 +653,7 @@ public sealed class Fetcher : IDisposable
                 }
 
                 Volatile.Write(ref this.selectorsMatched, 1);
+                this.limiter.Calm(host);
 
                 // A walk decides after loading: the page's own title says which
                 // chapter it is, and a page outside the range is only a step.

@@ -272,19 +272,121 @@ public sealed class FetcherTests
         Assert.Equal(2, result.Completed.Single(record => record.Index == 3).Attempts);
     }
 
+    /// <summary>
+    /// Twice more, at 6s and 20s: on 2.6.11 novelfire served pages without
+    /// their story right after its 429s, and a single retry within a second
+    /// met another one.
+    /// </summary>
     [Fact]
-    public async Task A_page_that_never_has_its_story_is_tried_only_once_more()
+    public async Task A_page_that_never_has_its_story_is_tried_twice_more_then_given_up()
     {
         var pages = Book(3);
         pages["https://e.com/ch/3"] = new StubPage { MissingSelector = true };
-        var (fetcher, _, _) = Build(pages, new FetchOptions { Concurrency = 1, WaitAfterLoad = TimeSpan.Zero });
+        var (fetcher, _, clock) = Build(pages, new FetchOptions { Concurrency = 1, WaitAfterLoad = TimeSpan.Zero });
         using var _guard = fetcher;
 
         var result = await fetcher.RunAsync(Toc, Selectors, Token);
 
         var failed = Assert.Single(result.Failed);
-        Assert.Equal(2, failed.Attempts);
+        Assert.Equal(3, failed.Attempts);
         Assert.Equal("selector_not_found", failed.Reason);
+        Assert.Contains(TimeSpan.FromSeconds(6), clock.Sleeps);
+        Assert.Contains(TimeSpan.FromSeconds(20), clock.Sleeps);
+    }
+
+    private static StubPage Busy(int chapter, int times) => new()
+    {
+        Title = $"Chapter {chapter}",
+        Body = $"Body {chapter}.",
+        FailTimes = times,
+        Failure = static message => new PageException($"{message}: the site answered HTTP 429, busy"),
+    };
+
+    /// <summary>On 2.6.11 chapter 777 was lost to five 429s in a row, 2 to 8 seconds apart.</summary>
+    [Fact]
+    public async Task A_chapter_the_site_keeps_refusing_as_busy_gets_six_tries_whatever_the_retry_setting()
+    {
+        var pages = Book(2);
+        pages["https://e.com/ch/2"] = Busy(2, times: 5);
+        var (fetcher, _, _) = Build(pages, new FetchOptions { Concurrency = 1, WaitAfterLoad = TimeSpan.Zero, Retries = 2 });
+        using var _guard = fetcher;
+
+        var result = await fetcher.RunAsync(Toc, Selectors, Token);
+
+        Assert.Empty(result.Failed);
+        Assert.Equal(6, result.Completed.Single(record => record.Index == 2).Attempts);
+    }
+
+    [Fact]
+    public async Task A_chapter_refused_as_busy_six_times_is_given_up()
+    {
+        var pages = Book(2);
+        pages["https://e.com/ch/2"] = Busy(2, times: 99);
+        var (fetcher, _, _) = Build(pages, new FetchOptions { Concurrency = 1, WaitAfterLoad = TimeSpan.Zero, Retries = 2 });
+        using var _guard = fetcher;
+
+        var result = await fetcher.RunAsync(Toc, Selectors, Token);
+
+        var failed = Assert.Single(result.Failed);
+        Assert.Equal(PageException.BusyAttempts, failed.Attempts);
+    }
+
+    /// <summary>The pause is the site's, not the chapter's: every later page from it waits too, then comes slower.</summary>
+    [Fact]
+    public async Task A_busy_answer_pauses_the_whole_site_and_slows_its_pace()
+    {
+        var pages = Book(3);
+        pages["https://e.com/ch/1"] = Busy(1, times: 1);
+        var clock = new FakeClock();
+        var source = new StubPageSource(pages, clock.Read);
+        var limiter = new RateLimiter(TimeSpan.FromSeconds(1), clock.Read, clock.SleepAsync);
+        var (fetcher, _, _) = Build(
+            pages,
+            new FetchOptions { Concurrency = 1, WaitAfterLoad = TimeSpan.Zero, MinDelay = TimeSpan.FromSeconds(1) },
+            source,
+            limiter: limiter);
+        using var _guard = fetcher;
+
+        var result = await fetcher.RunAsync(Toc, Selectors, Token);
+
+        Assert.Equal(3, result.Completed.Count);
+        var first = source.LoadTimesFor("https://e.com/ch/1");
+        Assert.Equal(TimeSpan.FromSeconds(6), first[1] - first[0]);
+        var second = source.LoadTimesFor("https://e.com/ch/2").Single();
+        var third = source.LoadTimesFor("https://e.com/ch/3").Single();
+        Assert.Equal(RateLimiter.BusyPace, second - first[1]);
+        Assert.Equal(RateLimiter.BusyPace, third - second);
+    }
+
+    /// <summary>A page without its story during a busy spell is one more refusal: the site pauses again.</summary>
+    [Fact]
+    public async Task A_page_without_its_story_while_the_site_is_busy_pauses_the_site()
+    {
+        var pages = Book(3);
+        pages["https://e.com/ch/2"] = Busy(2, times: 1);
+        pages["https://e.com/ch/3"] = new StubPage
+        {
+            Title = "Chapter 3",
+            FailTimes = 1,
+            Failure = static message => new SelectorNotFoundException(message),
+        };
+        var clock = new FakeClock();
+        var source = new StubPageSource(pages, clock.Read);
+        var limiter = new RateLimiter(TimeSpan.FromSeconds(1), clock.Read, clock.SleepAsync);
+        var (fetcher, _, _) = Build(
+            pages,
+            new FetchOptions { Concurrency = 1, WaitAfterLoad = TimeSpan.Zero, MinDelay = TimeSpan.FromSeconds(1) },
+            source,
+            limiter: limiter);
+        using var _guard = fetcher;
+
+        var result = await fetcher.RunAsync(Toc, Selectors, Token);
+
+        Assert.Empty(result.Failed);
+        var third = source.LoadTimesFor("https://e.com/ch/3");
+        Assert.Equal(2, third.Count);
+        Assert.True(third[1] - third[0] >= TimeSpan.FromSeconds(6), $"waited {third[1] - third[0]}");
+        Assert.NotNull(limiter.BusyPaceFor(new Uri("https://e.com/ch/3")));
     }
 
     [Fact]

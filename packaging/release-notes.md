@@ -1,4 +1,4 @@
-Whole books where novelfire.net skips a chapter number, and scans that wait out a busy site instead of failing.
+A busy site now slows every book reading it together, so chapters are no longer lost to "too many requests".
 
 ## Download
 
@@ -14,7 +14,19 @@ Download only the file for your computer; "Source code" is for developers.
 
 **Windows:** run the setup and follow the steps; no administrator needed. It adds TOC Extractor to the Start menu. If SmartScreen appears, choose More info, then Run anyway.
 
-## What is new in 2.6.11
+## What is new in 2.6.12
+
+From a real Windows 11 log of 2.6.11 (15,138 rows, Nov 23 to Dec 9). It covers 66 saves. 840 of the 863 retries were novelfire.net answering "HTTP 429, too many requests", often with several books saving from it at once (up to 15 on Dec 3).
+
+- **Fixed: a busy site was asked again by every other book straight away.** When novelfire answered 429, only that chapter waited, 2 to 8 seconds, while the other books saving from the site carried on at the same pace and met the next 429. Now a busy answer pauses every book reading that site together (6, 20, 40, then 60 seconds), and the pace slows (a page every 3s, then 6s, 12s, at most 15s). Chapters that fail together slow the pace once, not once each. After 10 pages in a row come through, the pace eases back by half, until it is back to normal.
+- **Fixed: a chapter lost to five 429s in a row.** SPELLCRAFT chapter 777 was given up after five tries in under a minute. A chapter the site says it is busy for is now tried six times over about three minutes, whatever the retry setting.
+- **Fixed: chapters lost to pages without their story right after a busy spell.** On Dec 1, right after a burst of 429s, novelfire served pages with no story for chapters 37, 46, 88, 93, 401 and 413-414, and the single retry within a second met another one. Such a page is now tried twice more, 6 and 20 seconds later. During a busy spell it counts as one more refusal, so the whole site pauses.
+
+Also in the log, not something the app can fix: since Dec 8, novelfire.net and freewebnovel.com put a Cloudflare check in front of every page for automated browsers. Ticking "Verify you are human" in the app's browser passes it, but the next page is checked again a second later, and after three rounds the app says the site blocks tools like this app. That is the site's choice. Checked again on Dec 9 in the app's own browser: freewebnovel.com and royalroad.com let it open one page, then put the check in front of the next (the same happens with nothing of the app's in between); novelping.com's robots.txt refuses book pages to every tool, so the app does not read it. The seven crashes on Nov 30 ("An Application Control policy has blocked this file") were Windows application control refusing one of the app's files; the app started normally from the next day.
+
+Tested before release: all 3,130 automated tests pass (5 skipped), with 16 new ones for the busy handling. Each was checked to fail with the site-wide pause taken out. A live save was not possible: both sites in the log now check automated browsers on every page.
+
+## New in 2.6.11
 
 From a real Windows 11 log of 2.6.10 (36,210 rows, Nov 2 to Nov 18). It covers 124 saves and 8,524 chapters. 2,576 of the 2,581 retries were novelfire.net answering "HTTP 429, too many requests", and every one of them recovered. Three problems showed:
 
