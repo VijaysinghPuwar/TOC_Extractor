@@ -98,7 +98,7 @@ public sealed partial class NovelScanner(
     internal static TimeSpan TransientWait(int attempt) => TimeSpan.FromSeconds(attempt == 1 ? 3 : 8);
 
     /// <summary>Longer for a site that said it is busy: it asked for less, and a quick knock is another one counted.</summary>
-    internal static TimeSpan BusyWait(int attempt) => TimeSpan.FromSeconds(attempt switch { 1 => 6, 2 => 20, 3 => 40, _ => 60 });
+    internal static TimeSpan BusyWait(int attempt) => PageException.BusyWait(attempt);
 
     /// <summary>
     /// Tries for a page the site keeps saying it is busy for: more than for a
@@ -112,8 +112,7 @@ public sealed partial class NovelScanner(
     private static int AttemptsFor(PageException failure) => IsBusy(failure) ? BusyAttempts : LoadAttempts;
 
     /// <summary>The site answered "too many requests" or a server error (HTTP 429, 5xx).</summary>
-    internal static bool IsBusy(PageException failure) =>
-        failure.GetType() == typeof(PageException) && failure.Message.EndsWith(", busy", StringComparison.Ordinal);
+    internal static bool IsBusy(PageException failure) => failure.IsSiteBusy;
 
     internal static string SiteBusy(int chapter) => string.Create(
         System.Globalization.CultureInfo.InvariantCulture,
