@@ -59,7 +59,7 @@ repository or by a measured live run.
 
 | Area | What it does |
 |---|---|
-| **Stack** | C# on .NET 10 with Avalonia 12 for the desktop app on macOS and Windows, and Microsoft Playwright driving Chromium. The original Python tool is kept as a reference implementation; both are checked against the same test data for text cleaning, file names and robots.txt. |
+| **Stack** | C# on .NET 10 with Avalonia 12 for macOS and Windows. Microsoft Playwright drives installed Google Chrome, with Chromium as the fallback. The desktop and Python tools share tests for text cleaning, file names and robots.txt. |
 | **Concurrency** | Any number of downloads run at once in one shared browser whose tab pool grows on demand. Downloads of the same book share one progress record behind a lock. Downloads from the same site share one rate limiter, so running ten books never asks more of a site than running one. |
 | **No per-site setup** | Scripts run inside the page to find the chapter list, the story text and the next and previous links. Address patterns such as "id = 3,254,000 + chapter" are inferred and then checked on the live site before they are used. An address that carries the site's own id (`/chapter/4815162/the-gate`) is numbered by its title, or by its place when titles carry no number. A list the page pages through by itself, with buttons that have no address, is read whole from the page as the site sent it. Books that restart their numbering in each arc are numbered by position instead. |
 | **Nothing skipped or doubled** | Removing ads and menus from a chapter is the one step that could drop a paragraph unnoticed, so every chapter is compared, line by line, with the whole story box as the page showed it. A left-out line long enough to be story, a paragraph saved more often than the page shows it, or two chapters with identical text is flagged on that chapter, named in the final status, and logged. A line the site repeats on every page (a standing notice) does not count. |
@@ -95,9 +95,14 @@ Start menu (and the desktop, if you tick that box). If a blue SmartScreen box
 appears, choose **More info**, then **Run anyway**. To remove it, use
 **Settings > Apps**.
 
-The first time it starts, the app downloads its own private browser (about
-150 MB to download, 350 MB on disk). It is kept in the app's own data folder
-and never touches the browser you normally use.
+The desktop app looks for stable Google Chrome in its standard install
+location at startup. Check **Settings > Browser** to see which browser it
+selected. Chrome uses a separate TOC Extractor profile, so you may need to
+sign in to reading sites again. Your personal Chrome windows and the previous
+Chromium profile stay separate.
+
+If Chrome is unavailable, the app uses its own Chromium download (about
+150 MB). Restart TOC Extractor after installing Chrome to switch automatically.
 
 ## Using the app
 
@@ -179,8 +184,10 @@ one. Settings, Sites, lets you choose speed instead for any site.
 
 The app never tries to solve these checks for you. Some checks, such as
 Cloudflare's "Verify you are human", may refuse any browser that another
-program is controlling, even after you click them. If that happens three
-times, the app says so plainly instead of trying forever.
+program is controlling, even after you click them. If the same page
+repeatedly reloads the check, the app stops waiting for that site. A check
+that stays on one page can still wait for you. If the checkbox keeps
+resetting in place, press **Stop** and try again later.
 
 ### Sites that need you to sign in
 
@@ -544,6 +551,15 @@ nothing is overwritten. The log mentions it.
   address check. Closing that needs control the browser does not offer.
 
 ## Version history
+
+**2.6.14** (2026-12-28)
+
+- The desktop app prefers installed Google Chrome for scanning, signing in,
+  saving chapters and printing PDFs. Settings shows the selected browser.
+- Repeated verification page reloads now end the affected wait. An unchanged
+  check in another tab can still wait for you.
+- Live Chrome tests exported eight chapters from FanMTL and MTL-Novel.
+  FreeWebNovel continued to require verification in Chrome.
 
 **2.6.13** (2026-12-28)
 

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using TocExtractor.App;
 using TocExtractor.App.Pipeline;
 using TocExtractor.App.Session;
 using TocExtractor.Browser;
@@ -12,7 +13,7 @@ namespace TocExtractor.Desktop.Tests;
 
 /// <summary>
 /// One book from every site people have used, scanned and saved through the
-/// real window's view models, a real Chromium and each site's real
+/// real window's view models, the desktop browser and each site's real
 /// robots.txt. Off unless TOC_LIVE is set: it needs the internet and takes
 /// minutes. TOC_LIVE_SITES, as URLs joined by ";;", replaces the list;
 /// an entry "url@from-to" saves that range; TOC_LIVE_PARALLEL saves them all
@@ -60,6 +61,7 @@ public sealed class LiveSitesTests
         };
         await using var host = new BrowserHost(environment);
         using var log = new CsvLog(Path.Combine(scratch, "live log.csv"), "app", append: true);
+        log.Info("browser", DesktopBrowser.Current.Name);
         var viewModel = new MainViewModel(
             () => new NovelSession(host),
             new FakeShell(),

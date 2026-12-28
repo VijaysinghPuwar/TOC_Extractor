@@ -16,6 +16,8 @@ public sealed record NovelEnvironment
 
     public required string BrowserProfileDirectory { get; init; }
 
+    public string? BrowserChannel { get; init; }
+
     public IHostResolver? Resolver { get; init; }
 
     public IPdfWriter? Pdf { get; init; }
@@ -37,8 +39,9 @@ public sealed record NovelEnvironment
             await BrowserPageSource.StartAsync(guard, options, token).ConfigureAwait(false),
         FetchRobots = (url, agent) => RobotsHttp.Fetch(url, agent, warn),
         SitePaces = new SitePaces(AppPaths.SitePaces),
-        BrowserProfileDirectory = AppPaths.BrowserProfile,
-        Pdf = new ChromiumPdfWriter(),
+        BrowserProfileDirectory = DesktopBrowser.Current.ProfileDirectory,
+        BrowserChannel = DesktopBrowser.Current.Channel,
+        Pdf = new ChromiumPdfWriter(DesktopBrowser.Current.Channel),
     };
 }
 
@@ -522,7 +525,7 @@ public sealed class NovelSession : INovelService
     }
 
     internal const string CheckAdvice =
-        "The site wants to check you're a person. Complete it in the browser window; saving carries on by itself.";
+        "The site wants to check you're a person. Complete the check in the browser. If it keeps returning, press Stop and try again later.";
 
     internal const string SignInAdvice =
         "This site shows only part of each chapter unless you're signed in. Sign in in the browser window; saving carries on by itself.";
@@ -546,8 +549,8 @@ public sealed class NovelSession : INovelService
                 : await gate.WaitForPersonAsync(this.siteUrl, this.environment.PersonTimeout, cancellationToken).ConfigureAwait(false);
             this.report?.Invoke(passed ? "Done in the browser; carrying on."
                 : waited.Elapsed < this.environment.PersonTimeout
-                    ? "The site's own check reports that it cannot finish, for a person either; stopped waiting. Try again later."
-                    : "Nobody completed the check in time.");
+                    ? "The site's verification kept returning or could not finish. Try again later."
+                    : "The site did not finish verification in time.");
             if (passed && !check.NeedsSignIn)
             {
                 this.SlowDown();

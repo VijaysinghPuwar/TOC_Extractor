@@ -8,7 +8,7 @@ namespace TocExtractor.App;
 public sealed record InstallProgress(string Message, double? Percent = null);
 
 /// <summary>
-/// Downloads Chromium on first launch, into the app's own folder.
+/// Downloads Chromium into the app's own folder when Chrome is unavailable.
 /// </summary>
 /// <remarks>
 /// <para>

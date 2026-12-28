@@ -39,6 +39,9 @@ public static class AppPaths
     /// <summary>The persistent browser profile, which keeps a sign-in between runs.</summary>
     public static string BrowserProfile => Path.Combine(Home ?? MachineDirectory, "browser-profile");
 
+    /// <summary>The desktop app's private profile for installed Google Chrome.</summary>
+    public static string ChromeProfile => Path.Combine(Home ?? MachineDirectory, "chrome-profile");
+
     /// <summary>Where Chromium is downloaded on first launch.</summary>
     public static string Browsers => Path.Combine(MachineDirectory, "browsers");
 

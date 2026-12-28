@@ -152,6 +152,25 @@ public sealed class ParallelAndLogTests
     }
 
     [Fact]
+    public async Task The_shared_browser_opens_the_requested_channel_with_an_app_profile()
+    {
+        var profile = Scratch.Directory();
+        await using var host = new BrowserHost(Environment() with
+        {
+            BrowserProfileDirectory = profile,
+            BrowserChannel = "chrome",
+            StartSource = (_, options, _) =>
+            {
+                Assert.Equal("chrome", options.Channel);
+                Assert.Equal(profile, options.UserDataDirectory);
+                Assert.False(options.Headless);
+                return Task.FromResult<Core.Pages.IPageSource>(new StubPageSource(Book.Pages(1)));
+            },
+        });
+        await host.SourceAsync(TimeSpan.FromSeconds(5), Token);
+    }
+
+    [Fact]
     public async Task A_startup_timeout_is_retried_once_for_all_waiting_books()
     {
         var starts = 0;

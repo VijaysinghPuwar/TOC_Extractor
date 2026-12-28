@@ -1,4 +1,4 @@
-FanMTL now skips two redundant page loads on the book tested. MTL-Novel keeps chapters whose translated titles repeat an earlier number.
+TOC Extractor now uses installed Google Chrome by default. Open **Settings > Browser** to see which browser the app selected.
 
 ## Download
 
@@ -11,6 +11,19 @@ FanMTL now skips two redundant page loads on the book tested. MTL-Novel keeps ch
 On Mac, open the DMG and drag TOC Extractor to Applications. The app is not notarized. If macOS blocks the first launch, use System Settings > Privacy & Security > Open Anyway.
 
 On Windows, run the installer. It adds TOC Extractor to the Start menu without requiring administrator access.
+
+## What changed in 2.6.14
+
+- The desktop app uses stable Google Chrome for scanning, sign-in, saving chapters and printing PDFs. If Chrome is missing from its standard location, the app keeps using Chromium.
+- Chrome uses a separate TOC Extractor profile. Your usual Chrome windows and your previous Chromium profile are untouched. You may need to sign in to a site again.
+- The app stops waiting when the same page repeatedly reloads verification. A single check can still wait for you. If the checkbox resets without a page reload, press **Stop**.
+
+**FreeWebNovel still required verification in our live Google Chrome test.** Changing browsers does not guarantee that a site will accept the session.
+
+With the Playwright browser folder empty, installed Chrome saved FanMTL chapters 249-251 and MTL-Novel chapters 1352-1356. Both PDFs matched their TXT exports after removing layout differences.
+
+<details>
+<summary>Earlier releases</summary>
 
 ## What changed in 2.6.13
 
@@ -27,9 +40,6 @@ The FanMTL and MTL-Novel books listed 251 and 2,064 chapters. We checked 23 chap
 **FreeWebNovel and Fictionzone required verification during both live runs.** Local browser and scanner tests cover their layouts and pagination. Live exports remain unverified, and the sites may still refuse access.
 
 [Full test record](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.13/docs/2.6.13-tests.md)
-
-<details>
-<summary>Earlier releases</summary>
 
 ## What is new in 2.6.12
 

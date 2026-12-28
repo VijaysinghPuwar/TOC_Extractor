@@ -327,6 +327,13 @@
             </StackPanel>
 
             <StackPanel Spacing="8">
+              <TextBlock Classes="label" Text="Browser" />
+              <TextBlock x:Name="BrowserName" Text="{x:Static vm:MainViewModel.BrowserName}" />
+              <TextBlock Classes="hint" TextWrapping="Wrap"
+                         Text="TOC Extractor uses a separate browser profile. You may need to sign in to a site again." />
+            </StackPanel>
+
+            <StackPanel Spacing="8">
               <TextBlock Classes="label" Text="Logs" />
               <CheckBox x:Name="KeepLogBox" Content="Keep a detailed log (CSV) of every extraction" IsChecked="{Binding KeepLog}" />
               <TextBlock Classes="hint" TextWrapping="Wrap"

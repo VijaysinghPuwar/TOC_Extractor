@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using TocExtractor.App;
 using TocExtractor.App.Pipeline;
 using TocExtractor.App.Session;
 using TocExtractor.Browser;
@@ -18,7 +19,7 @@ namespace TocExtractor.Desktop.Tests;
 
 /// <summary>
 /// Forty extractions of fifty chapters each, at once, through the real
-/// window's view models, real sessions and a real Chromium, against books
+/// window's view models, real sessions and the desktop browser, against books
 /// served on this machine. Off unless TOC_STRESS is set: it takes minutes.
 /// </summary>
 /// <remarks>
@@ -51,7 +52,8 @@ public sealed partial class StressTests
             FetchRobots = static (_, _) => "User-agent: *\nAllow: /\n",
             BrowserProfileDirectory = Path.Combine(scratch, "profile"),
             Resolver = new PublicLooking(),
-            Pdf = new ChromiumPdfWriter(),
+            BrowserChannel = DesktopBrowser.Current.Channel,
+            Pdf = new ChromiumPdfWriter(DesktopBrowser.Current.Channel),
         };
         await using var host = new BrowserHost(environment);
         using var log = new CsvLog(Path.Combine(scratch, "stress log.csv"), "app", append: true);
