@@ -81,8 +81,9 @@ Get the latest version from the
 | Mac with Intel | `TOC-Extractor-...-macos-x64.dmg` |
 | Windows 10 or 11 | `TOC-Extractor-...-windows-x64-setup.exe` |
 
-You only need the one file for your computer; the "Source code" files on the
-Releases page are for developers.
+Choose the installer for your computer. The optional [Open Chapters
+companion](docs/open-chapters.md) is a separate Chrome extension for
+FreeWebNovel. It collects chapters you already have open in regular Chrome.
 
 **Mac:** open the `.dmg` and drag **TOC Extractor** onto **Applications**.
 The app is not from the App Store, so the first time macOS may say it cannot
@@ -558,8 +559,12 @@ nothing is overwritten. The log mentions it.
   saving chapters and printing PDFs. Settings shows the selected browser.
 - Repeated verification page reloads now end the affected wait. An unchanged
   check in another tab can still wait for you.
-- Live Chrome tests exported eight chapters from FanMTL and MTL-Novel.
-  FreeWebNovel continued to require verification in Chrome.
+- The optional [Open Chapters extension](docs/open-chapters.md) collects
+  readable FreeWebNovel tabs. Choose **Save for desktop** in the extension,
+  then **Import from Chrome** in the desktop app.
+- Live Chrome tests exported chapters 1-50 from both FanMTL and MTL-Novel.
+  Verification blocked the FreeWebNovel scan. The companion and importer
+  passed a separate test with 50 simulated chapters.
 
 **2.6.13** (2026-12-28)
 

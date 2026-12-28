@@ -216,3 +216,5 @@ jobs:
 
       - run: .venv/bin/python -m playwright install --with-deps chromium
       - run: make test-browser
+      - name: Check the Chrome companion with 50 local chapters
+        run: .venv/bin/python tools/check_chrome_companion.py "$RUNNER_TEMP/companion-check"
