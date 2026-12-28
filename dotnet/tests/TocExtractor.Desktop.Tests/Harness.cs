@@ -29,6 +29,10 @@ internal sealed class FakeShell : IShell
 {
     public string? NextFolder { get; set; }
 
+    public string? ChromeBookFile { get; set; }
+
+    public Task<string?> PickChromeBookAsync() => Task.FromResult(this.ChromeBookFile);
+
     public List<string> Opened { get; } = [];
 
     public string? Copied { get; private set; }

@@ -95,6 +95,9 @@
                            AutomationProperties.Name="Novel page" IsEnabled="{Binding !FormLocked}" />
                   <Button x:Name="ScanButton" Classes="primary" Content="Scan" Command="{Binding ScanCommand}"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                  <Button x:Name="ImportChromeButton" Classes="quiet" Content="Import from Chrome"
+                          Command="{Binding ImportChromeCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                          ToolTip.Tip="Choose a .tocbook saved by the Open Chapters Chrome companion." />
                 </StackPanel>
 
                 <Border x:Name="ScanCard" Classes="card" IsVisible="{Binding HasScan}">
