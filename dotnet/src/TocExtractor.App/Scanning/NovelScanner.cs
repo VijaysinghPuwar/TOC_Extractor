@@ -185,6 +185,17 @@ public sealed partial class NovelScanner(
         }
 
         var title = first.Probe.Title;
+        if (OmniportalBook(first.FinalUrl) is { } book)
+        {
+            var problem = await this.ReadOmniportalAsync(book, cancellationToken).ConfigureAwait(false);
+            if (problem is not null)
+            {
+                return this.Result(novelUrl, title, problem);
+            }
+
+            return await this.CheckLayoutAsync(novelUrl, title, cancellationToken).ConfigureAwait(false);
+        }
+
         List<ListPage> read = [first];
 
         // An "all chapters" page, when the novel page shows only some.
@@ -214,7 +225,18 @@ public sealed partial class NovelScanner(
             this.Merge(page.Probe);
         }
 
-        await this.ReadListPagesAsync(read, cancellationToken).ConfigureAwait(false);
+        if (first.Probe.IndexPages is { } pages && IsFreeWebNovel(first.FinalUrl))
+        {
+            if (await this.ReadChapterPickerAsync(first.FinalUrl, pages, cancellationToken).ConfigureAwait(false) is { } problem)
+            {
+                return this.Result(novelUrl, title, problem, this.checkFailed ? Obstacle.HumanCheck : Obstacle.None);
+            }
+        }
+        else
+        {
+            await this.ReadListPagesAsync(read, cancellationToken).ConfigureAwait(false);
+        }
+
         await this.ReadFirstChapterAsync(read, cancellationToken).ConfigureAwait(false);
         this.chapters = this.Order();
         this.ExtendToTotal();
@@ -227,6 +249,11 @@ public sealed partial class NovelScanner(
                 "No chapter list was found on this page. Open the page that lists the chapters and scan that instead.");
         }
 
+        return await this.CheckLayoutAsync(novelUrl, title, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ScanResult> CheckLayoutAsync(string novelUrl, string title, CancellationToken cancellationToken)
+    {
         var layout = await this.FindLayoutAsync(cancellationToken).ConfigureAwait(false);
         return layout.Layout is null
             ? this.checkFailed
@@ -295,9 +322,49 @@ public sealed partial class NovelScanner(
     private static string Normalise(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.GetLeftPart(UriPartial.Query) : url;
 
+    private static bool IsFreeWebNovel(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host is "freewebnovel.com" or "www.freewebnovel.com"
+        && uri.AbsolutePath.Trim('/').Split('/') is ["novel", _];
+
+    private async Task<string?> ReadChapterPickerAsync(string url, int pages, CancellationToken token)
+    {
+        var book = new Uri(url).GetLeftPart(UriPartial.Path);
+        var seen = new HashSet<string>(StringComparer.Ordinal) { string.Join('\n', this.links.Keys.Order(StringComparer.Ordinal)) };
+        // The visible list is page one. Use the normal guarded navigation
+        // for each fragment, including pacing, busy responses and checks.
+        for (var page = this.links.Count == 0 ? 1 : 2; page <= pages; page++)
+        {
+            if (page > MaxListPages)
+            {
+                return "The chapter list exceeds the scan limit. Choose a smaller list.";
+            }
+
+            var address = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{book}?ajax=chapters&page={page}");
+            var result = await this.ReadListAsync(address, token).ConfigureAwait(false);
+            if (result is null || result.FinalUrl != address || result.Probe.Chapters.Count == 0 || result.Probe.Key is null
+                || (this.locked is not null && this.locked != result.Probe.Key)
+                || !seen.Add(string.Join('\n', result.Probe.Chapters.Select(c => c.Url).Order(StringComparer.Ordinal))))
+            {
+                return this.checkFailed ? CheckWontPass : this.robotsRefused ? RobotsRefused : this.listBusy ? NovelPageBusy
+                    : $"Could not read chapter list page {page} of {pages}. Scan again to get the whole list.";
+            }
+
+            if (this.locked is null)
+            {
+                this.locked = result.Probe.Key;
+                this.Merge(result.Probe);
+            }
+
+            pages = Math.Max(pages, result.Probe.IndexPages ?? 0);
+        }
+
+        return null;
+    }
+
     /// <summary>Read further numbered list pages, pattern by pattern, while they keep adding chapters.</summary>
     private async Task ReadListPagesAsync(List<ListPage> read, CancellationToken cancellationToken)
     {
+        var firstPages = read.Select(page => page.Probe.FirstPage).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var patterns = read
             .SelectMany(page => page.Probe.Pages)
             .GroupBy(p => p.Pattern, StringComparer.Ordinal)
@@ -327,7 +394,7 @@ public sealed partial class NovelScanner(
             {
                 var url = queue.MinBy(PageNumber)!;
                 queue.Remove(url);
-                if (this.visited.Contains(Normalise(url)))
+                if (firstPages.Contains(url) || this.visited.Contains(Normalise(url)))
                 {
                     continue;
                 }
@@ -377,6 +444,14 @@ public sealed partial class NovelScanner(
 
     private static int PageNumber(string url)
     {
+        // FanMTL puts the book slug (which can contain digits) after ?page=.
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && int.TryParse(System.Web.HttpUtility.ParseQueryString(uri.Query)["page"],
+                System.Globalization.CultureInfo.InvariantCulture, out var page))
+        {
+            return page;
+        }
+
         var digits = new string([.. url.Reverse().SkipWhile(c => !char.IsDigit(c)).TakeWhile(char.IsDigit).Reverse()]);
         return int.TryParse(digits, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : int.MaxValue;
     }
@@ -871,7 +946,7 @@ public sealed partial class NovelScanner(
         Notes = [.. this.notes],
         Problem = problem,
         Obstacle = obstacle,
-        PagesRead = this.visited.Count,
+        PagesRead = this.visited.Count + this.indexPagesRead,
         PositionalNumbers = this.positional,
         Skipped = this.skipped.ToHashSet(),
     };
@@ -887,6 +962,10 @@ public sealed partial class NovelScanner(
         public List<Link> Lists { get; init; } = [];
 
         public List<PageLink> Pages { get; init; } = [];
+
+        public string? FirstPage { get; init; }
+
+        public int? IndexPages { get; init; }
 
         public List<Link> Firsts { get; init; } = [];
 

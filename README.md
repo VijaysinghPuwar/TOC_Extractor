@@ -545,6 +545,23 @@ nothing is overwritten. The log mentions it.
 
 ## Version history
 
+**2.6.13** (2026-12-28)
+
+- FanMTL skips the chapter tab and first page when both are already open.
+  A source notice at the end of a paragraph could take the previous sentence
+  with it. To replace earlier saves, save the affected range in a new folder.
+- MTL-Novel uses the chapter number in the list even when a translated title
+  repeats an earlier number. This restored chapters 1355 and 1716 in the
+  2,064-chapter book we checked.
+- The desktop scanner reads FreeWebNovel's page picker and Fictionzone's
+  Omniportal `fq` index. Fictionzone ranges end before the first locked chapter.
+  Both sites required browser verification during live testing. Their list and
+  chapter layouts were tested with local examples.
+- After you complete a site check, the app can read the cleared tab once
+  without reloading the same address. A stalled browser launch retries once.
+
+See the [test results and sample ranges](docs/2.6.13-tests.md).
+
 **2.6.12** (2026-12-09)
 
 From a real 2.6.11 log (15,138 rows, 66 saves): 840 of 863 retries were

@@ -119,6 +119,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
             'embed', 'ins', 'video', 'audio', 'canvas', 'svg', 'button', 'select',
             'form', 'nav', 'aside', '[hidden]', '[aria-hidden="true"]',
             '[role="navigation"]', '[role="complementary"]',
+            '#article div[id^="bg-ssp-"]', '#article div[id^="pf-"]',
           ].join(', ');
           const marker = new RegExp(
             '(?:^|[\\s_-])(?:ads?|adsbygoogle|advert\\w*|sponsor\\w*|banner|promo\\w*'
@@ -210,6 +211,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
                 {
                     Headless = this.options.Headless,
                     UserAgent = this.options.UserAgent,
+                    Timeout = 30000,
                 }).ConfigureAwait(false);
         }
         else
@@ -460,7 +462,15 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
         // ends up is not where the chapter ended up: counting it recorded
         // chapters as "redirected" to ad servers, and failed a whole chapter
         // when an ad hopped somewhere refused.
-        var nav = IsMainFrame(request) ? slot.Navigation : null;
+        // A verification page can reload itself while the person owns the
+        // tab. Keep the actual destination of that document too. Fulfilment
+        // leaves the original address in the location bar after a redirect.
+        var nav = IsMainFrame(request) ? slot.Navigation ?? new GuardedNavigation() : null;
+        if (nav is not null)
+        {
+            slot.Document = nav;
+        }
+
         if (!verdict.Allowed)
         {
             if (nav is not null)
@@ -592,7 +602,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
 
     // -- navigation ----------------------------------------------------------
 
-    private async Task<PageSlot> AcquireAsync(CancellationToken cancellationToken)
+    private async Task<PageSlot> AcquireAsync(CancellationToken cancellationToken, string? url = null)
     {
         if (this.context is null)
         {
@@ -607,7 +617,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
             await this.available.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return await this.HealAsync(this.pool.Take()).ConfigureAwait(false);
+        return await this.HealAsync(this.pool.Take(url)).ConfigureAwait(false);
     }
 
     private async Task GrowAsync(CancellationToken cancellationToken)
@@ -628,7 +638,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
 
             // At the limit, tabs kept for a check that nobody is waiting on
             // any more are the ones to put back to work.
-            if (open >= limit)
+            if (open >= limit && !this.PersonAtWindow)
             {
                 this.ReturnHeld();
             }
@@ -681,7 +691,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
             return;
         }
 
-        slot.HeldForPerson = false;
+        slot.CheckUrl = null;
         slot.IdleSince = Environment.TickCount64;
         this.Return(slot);
     }
@@ -745,6 +755,14 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
             {
                 var slot = idle[i];
                 var waited = TimeSpan.FromMilliseconds(now - slot.IdleSince);
+
+                // A careful site's retry may wait 12-15 seconds in the
+                // limiter. Keep the cleared page available through that wait.
+                if (slot.ResumeUrl is not null && waited < closeAfter)
+                {
+                    keep.Add(slot);
+                    continue;
+                }
 
                 // The newest idle tab always stays, so work never waits for one to open.
                 var another = keep.Count + (idle.Count - i - 1) > 0;
@@ -843,18 +861,30 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
     }
 
     /// <summary>Tabs kept for a check go back to work: the check is done, or it is no longer waited for.</summary>
-    private void ReturnHeld()
+    private void ReturnHeld(string? host = null, bool passed = false)
     {
         List<PageSlot> back;
         lock (this.held)
         {
-            back = [.. this.held];
-            this.held.Clear();
+            back = this.held.FindAll(slot => host is null || new Uri(slot.CheckUrl!).Host == host);
+            foreach (var slot in back)
+            {
+                this.held.Remove(slot);
+            }
         }
 
         foreach (var slot in back)
         {
-            slot.HeldForPerson = false;
+            // Only a completed check can make a failed load usable. A
+            // closed tab, another URL or a redirect still needs a fresh load.
+            if (passed && slot.Page.Url == slot.CheckUrl && slot.Document?.FinalUrl == slot.CheckUrl)
+            {
+                slot.ResumeUrl = slot.CheckUrl;
+                slot.Dirty = false;
+            }
+
+            slot.CheckUrl = null;
+            slot.IdleSince = Environment.TickCount64;
             this.Return(slot);
         }
     }
@@ -894,7 +924,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
         if (await IsHumanCheckAsync(slot.Page).ConfigureAwait(false)
             && !(storySelector is not null && await ShowsStoryAsync(slot.Page, storySelector).ConfigureAwait(false)))
         {
-            slot.HeldForPerson = true;
+            slot.CheckUrl = url;
             throw new HumanCheckException($"{url}: the site is asking to check that you are human");
         }
     }
@@ -921,6 +951,14 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
         if (!verdict.Allowed)
         {
             throw Blocked(url, verdict);
+        }
+
+        var resume = slot.ResumeUrl;
+        slot.ResumeUrl = null;
+        if (resume == url && slot.Page.Url == url && slot.Document?.FinalUrl == url && !slot.Emptied)
+        {
+            slot.Status = slot.Document.Status;
+            return url;
         }
 
         var nav = new GuardedNavigation();
@@ -965,6 +1003,35 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
             : nav.FinalUrl ?? url;
     }
 
+    public async Task<(int Status, string Json)> PostIndexAsync(string url, string json, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var verdict = this.screen.Check(url);
+        if (!verdict.Allowed)
+        {
+            throw Blocked(url, verdict);
+        }
+
+        var context = this.context ?? throw new PageException("The browser was closed.");
+        try
+        {
+            // This is a read-only list query. Never replay its body at a
+            // redirect target or copy session credentials into the request.
+            var response = await context.APIRequest.PostAsync(url, new()
+            {
+                MaxRedirects = 0,
+                Timeout = Milliseconds(this.options.OperationBudget),
+                Headers = new Dictionary<string, string> { ["Content-Type"] = "application/json", ["Accept"] = "application/json" },
+                DataString = json,
+            }).WaitAsync(cancellationToken).ConfigureAwait(false);
+            return (response.Status, response.Ok ? await response.TextAsync().ConfigureAwait(false) : "");
+        }
+        catch (Exception failure) when (failure is PlaywrightException or TimeoutException)
+        {
+            throw new PageException("The chapter list request failed.", failure);
+        }
+    }
+
     /// <summary>
     /// Open <paramref name="url"/> and run a detection script on it, waiting
     /// until the answer stops changing.
@@ -987,7 +1054,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
         ArgumentNullException.ThrowIfNull(script);
 
         var deadline = Stopwatch.StartNew();
-        var slot = await this.AcquireAsync(cancellationToken).ConfigureAwait(false);
+        var slot = await this.AcquireAsync(cancellationToken, url).ConfigureAwait(false);
         try
         {
             var finalUrl = await this.GotoAsync(slot, url, this.Remaining(deadline)).ConfigureAwait(false);
@@ -1066,21 +1133,17 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
         }
 
         this.PersonArrived();
+        var host = siteUrl is not null && Uri.TryCreate(siteUrl, UriKind.Absolute, out var site) ? site.Host : null;
+        var passed = false;
         try
         {
-            var host = siteUrl is not null && Uri.TryCreate(siteUrl, UriKind.Absolute, out var site) ? site.Host : null;
-            return await this.WaitForPersonCoreAsync(host, timeout, cancellationToken).ConfigureAwait(false);
+            passed = await this.WaitForPersonCoreAsync(host, timeout, cancellationToken).ConfigureAwait(false);
+            return passed;
         }
         finally
         {
+            this.ReturnHeld(host, passed);
             this.PersonLeft();
-
-            // Another book's check may still be in front of the person; its
-            // tab stays theirs until nobody is waiting.
-            if (Volatile.Read(ref this.people) == 0)
-            {
-                this.ReturnHeld();
-            }
         }
     }
 
@@ -1138,6 +1201,11 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
             // every await below, and the live list cannot be enumerated then.
             foreach (var page in context.Pages.ToArray())
             {
+                if (host is not null && (!Uri.TryCreate(page.Url, UriKind.Absolute, out var at) || at.Host != host))
+                {
+                    continue;
+                }
+
                 if (!await IsHumanCheckAsync(page).ConfigureAwait(false))
                 {
                     continue;
@@ -1147,7 +1215,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
                 // can pass it. It ends only the wait of the book on its site.
                 if (await PageSaysAsync(page, BrokenCheckScript).ConfigureAwait(false))
                 {
-                    failing |= host is null || (Uri.TryCreate(page.Url, UriKind.Absolute, out var at) && at.Host == host);
+                    failing = true;
                     continue;
                 }
 
@@ -1453,7 +1521,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
         // configured value independently, so the outer cap always fires first
         // and the selector waits can never use the time they were given.
         var deadline = Stopwatch.StartNew();
-        var slot = await this.AcquireAsync(cancellationToken).ConfigureAwait(false);
+        var slot = await this.AcquireAsync(cancellationToken, url).ConfigureAwait(false);
         try
         {
             var finalUrl = await this.GotoAsync(slot, url, this.Remaining(deadline)).ConfigureAwait(false);
@@ -1668,9 +1736,12 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
     {
         try
         {
-            return await page.EvaluateAsync<string?>(
+            var raw = await page.EvaluateAsync<string?>(
                 "selector => { const box = document.querySelector(selector); return box ? box.innerText : null; }",
                 selector).ConfigureAwait(false);
+            // Match ReadableTextScript before notice detection. Otherwise
+            // an invisible separator hides a site name on just one side.
+            return raw is null ? null : ZeroWidth().Replace(raw, "");
         }
         catch (Exception ignored) when (ignored is PlaywrightException or TimeoutException)
         {
@@ -1875,6 +1946,12 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
 
         internal GuardedNavigation? Navigation { get; set; }
 
+        internal GuardedNavigation? Document { get; set; }
+
+        internal string? CheckUrl { get; set; }
+
+        internal string? ResumeUrl { get; set; }
+
         /// <summary>The status the page's last navigation answered with.</summary>
         internal int? Status { get; set; }
 
@@ -1888,7 +1965,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
         internal bool Dirty { get; set; }
 
         /// <summary>The page is a site's check, which the person has to finish on this tab.</summary>
-        internal bool HeldForPerson { get; set; }
+        internal bool HeldForPerson => this.CheckUrl is not null;
 
         /// <summary>When the tab was last handed back, from <see cref="Environment.TickCount64"/>.</summary>
         internal long IdleSince { get; set; } = Environment.TickCount64;
@@ -1902,13 +1979,31 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
 
     private sealed class ConcurrentQueueOfSlots
     {
-        private readonly System.Collections.Concurrent.ConcurrentQueue<PageSlot> queue = new();
+        private readonly List<PageSlot> queue = [];
 
-        internal void Add(PageSlot slot) => this.queue.Enqueue(slot);
+        internal void Add(PageSlot slot)
+        {
+            lock (this.queue)
+            {
+                this.queue.Add(slot);
+            }
+        }
 
-        internal PageSlot Take() =>
-            this.queue.TryDequeue(out var slot)
-                ? slot
-                : throw new PageException("page pool is empty");
+        internal PageSlot Take(string? url = null)
+        {
+            lock (this.queue)
+            {
+                // Prefer the tab the person just cleared for this URL.
+                var index = url is null ? -1 : this.queue.FindIndex(s => s.ResumeUrl == url);
+                if (index < 0)
+                {
+                    index = Math.Max(0, this.queue.FindIndex(s => s.ResumeUrl is null));
+                }
+
+                var slot = this.queue[index];
+                this.queue.RemoveAt(index);
+                return slot;
+            }
+        }
     }
 }

@@ -2,6 +2,10 @@
  "_comment": "Notices reading sites write into chapters (NovelFire, and pandanovel.co, whose chapters are NovelFire's), from real saved books. Read by tests/test_text.py and TocExtractor.Core.Tests/Text/SiteNoticeTests.cs, so both implementations are held to the same answers.",
  "strip": [
   [
+   "The wind rose. Even with the lamp lit, the far end of the bridge was hard to see. You are reading on novelping.com, the official source.",
+   "The wind rose. Even with the lamp lit, the far end of the bridge was hard to see."
+  ],
+  [
    "She smiled.\nThis tale has been pilfered from NovelFire. If found on Amazon, kindly file a report.\nHe left.",
    "She smiled.\nHe left."
   ],

@@ -15,4 +15,8 @@ public interface IPageProbe
         string script,
         TimeSpan settle,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Request one JSON chapter index in the browser session without following redirects.</summary>
+    Task<(int Status, string Json)> PostIndexAsync(string url, string json, CancellationToken cancellationToken) =>
+        throw new PageException("This page source cannot read a JSON chapter index.");
 }
