@@ -3,6 +3,32 @@ namespace TocExtractor.App.Tests;
 public sealed class BrowserInstallerTests
 {
     [Fact]
+    public async Task Installed_Chrome_needs_no_download_and_uses_only_the_apps_Chrome_profile()
+    {
+        var browser = new DesktopBrowser(true);
+        Assert.True(await browser.IsReadyAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("Google Chrome", browser.Name);
+        Assert.Equal("chrome", browser.Channel);
+        Assert.Equal(Path.Combine(AppPaths.MachineDirectory, "chrome-profile"), browser.ProfileDirectory);
+        Assert.NotEqual(AppPaths.BrowserProfile, browser.ProfileDirectory);
+    }
+
+    [Fact]
+    public void Both_desktop_flows_choose_the_same_browser_as_setup()
+    {
+        var selected = DesktopBrowser.Current;
+        Assert.NotEmpty(DesktopBrowser.ChromeLocations());
+        Assert.All(DesktopBrowser.ChromeLocations(), path => Assert.True(Path.IsPathFullyQualified(path)));
+        Assert.Equal(DesktopBrowser.ChromeLocations().Any(File.Exists), selected.UseGoogleChrome);
+        var books = Session.NovelEnvironment.Default(_ => { });
+        var selectors = Session.SessionEnvironment.Default(_ => { });
+        Assert.Equal(selected.Channel, books.BrowserChannel);
+        Assert.Equal(selected.Channel, selectors.BrowserChannel);
+        Assert.Equal(selected.ProfileDirectory, books.BrowserProfileDirectory);
+        Assert.Equal(selected.ProfileDirectory, selectors.BrowserProfileDirectory);
+    }
+
+    [Fact]
     public void A_progress_bar_line_becomes_a_percentage_with_the_size()
     {
         var step = BrowserInstaller.ParseLine("|■■■■■■■■                                                |  40% of 152.6 MiB");
@@ -91,6 +117,10 @@ public sealed class BrowserInstallerTests
         try
         {
             Assert.False(await BrowserInstaller.IsInstalledAsync(TestContext.Current.CancellationToken));
+            var fallback = new DesktopBrowser(false);
+            Assert.Null(fallback.Channel);
+            Assert.Equal(AppPaths.BrowserProfile, fallback.ProfileDirectory);
+            Assert.False(await fallback.IsReadyAsync(TestContext.Current.CancellationToken));
         }
         finally
         {

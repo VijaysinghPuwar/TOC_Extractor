@@ -1,4 +1,4 @@
-FanMTL now skips two redundant page loads on the book tested. MTL-Novel keeps chapters whose translated titles repeat an earlier number.
+TOC Extractor now uses installed Google Chrome by default. Open **Settings > Browser** to see which browser the app selected.
 
 ## Download
 
@@ -7,10 +7,25 @@ FanMTL now skips two redundant page loads on the book tested. MTL-Novel keeps ch
 | Mac with Apple silicon (M1 or newer) | `TOC-Extractor-*-macos-arm64.dmg` |
 | Mac with Intel | `TOC-Extractor-*-macos-x64.dmg` |
 | Windows 10 or 11 | `TOC-Extractor-*-windows-x64-setup.exe` |
+| Optional FreeWebNovel extension for Google Chrome | `TOC-Extractor-2.6.14-chrome-companion.zip` |
 
 On Mac, open the DMG and drag TOC Extractor to Applications. The app is not notarized. If macOS blocks the first launch, use System Settings > Privacy & Security > Open Anyway.
 
 On Windows, run the installer. It adds TOC Extractor to the Start menu without requiring administrator access.
+
+## What changed in 2.6.14
+
+- **Open Chapters for Chrome** collects readable FreeWebNovel chapters you already have open. It flags missing chapters before export. Choose **Save TXT** or **Save for desktop**, then open the `.tocbook` file with **Import from Chrome** in the desktop app. [Follow the setup guide](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.14/docs/open-chapters.md).
+- The desktop app uses stable Google Chrome for scanning, sign-in, saving chapters and printing PDFs. If Chrome is missing from its standard location, the app keeps using Chromium.
+- Chrome uses a separate TOC Extractor profile. Your usual Chrome windows and your previous Chromium profile are untouched. You may need to sign in to a site again.
+- The app stops waiting when the same page repeatedly reloads verification. A single check can still wait for you. If the checkbox resets without a page reload, press **Stop**.
+
+**FreeWebNovel blocked the live scan before any of the 50 requested chapters could be saved.** The companion requires you to open readable pages yourself. It does not complete a site check or fetch missing chapters.
+
+In live tests, installed Chrome saved chapters 1 through 50 on both FanMTL and MTL-Novel. Both PDFs matched the TXT exports after removing layout differences. In a separate test with 50 simulated chapters, the companion identified a missing chapter, then exported the completed range. The desktop app imported it and produced TXT and PDF files.
+
+<details>
+<summary>Earlier releases</summary>
 
 ## What changed in 2.6.13
 
@@ -27,9 +42,6 @@ The FanMTL and MTL-Novel books listed 251 and 2,064 chapters. We checked 23 chap
 **FreeWebNovel and Fictionzone required verification during both live runs.** Local browser and scanner tests cover their layouts and pagination. Live exports remain unverified, and the sites may still refuse access.
 
 [Full test record](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.13/docs/2.6.13-tests.md)
-
-<details>
-<summary>Earlier releases</summary>
 
 ## What is new in 2.6.12
 

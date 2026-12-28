@@ -181,6 +181,7 @@ public sealed class BrowserHost(NovelEnvironment environment) : IAsyncDisposable
             var options = new BrowserPageSourceOptions
             {
                 Headless = false,
+                Channel = this.Environment.BrowserChannel,
                 UserDataDirectory = this.Environment.BrowserProfileDirectory,
                 OperationBudget = pageBudget,
                 MaxPages = 1,

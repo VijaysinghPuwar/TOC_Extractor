@@ -9,6 +9,8 @@ public interface IShell
 {
     Task<string?> PickFolderAsync(string? startIn);
 
+    Task<string?> PickChromeBookAsync();
+
     Task<string?> PickProfileToOpenAsync(string startIn);
 
     Task<string?> PickProfileToSaveAsync(string startIn, string suggestedName);
@@ -26,6 +28,17 @@ public interface IShell
 public sealed class DesktopShell(TopLevel window) : IShell
 {
     private static readonly FilePickerFileType Toml = new("TOC Extractor profile") { Patterns = ["*.toml"] };
+
+    public async Task<string?> PickChromeBookAsync()
+    {
+        var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import chapters from Chrome",
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("Open Chapters export") { Patterns = ["*.tocbook"] }],
+        }).ConfigureAwait(true);
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
 
     public async Task<string?> PickFolderAsync(string? startIn)
     {

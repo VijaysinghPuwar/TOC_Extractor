@@ -1,0 +1,19 @@
+:root { font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #142e2d; background: #fff; }
+body { width: 356px; margin: 0; padding: 19px; }
+header, .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+header { color: #27655f; border-bottom: 1px solid #d8e4e2; padding-bottom: 13px; }
+h1 { font: bold 22px/1.2 Georgia, serif; margin: 19px 0 8px; overflow-wrap: anywhere; }
+p { margin: 8px 0 14px; color: #526362; font-size: 13px; }
+button, input { color: inherit; font: inherit; border-radius: 6px; padding: 10px; box-sizing: border-box; }
+button { border: 0; flex: 1; cursor: pointer; background: #12554e; color: white; font-weight: 600; }
+button:hover { filter: brightness(.93); }
+button:disabled { opacity: .47; cursor: default; }
+.light { background: #e0efeb; color: #154f49; }
+.link { flex: none; padding: 4px 0; font-size: 12px; color: #8a3823; background: transparent; }
+section { border-top: 1px solid #d8e4e2; padding-top: 15px; }
+label { flex: 1; font-size: 13px; font-weight: 600; }
+input { width: 100%; margin: 4px 0 0; border: 1px solid #abc4bf; background: #fff; }
+.range { margin-top: 10px; }
+progress { width: 100%; height: 8px; accent-color: #167565; margin-top: 13px; }
+#status { color: #713823; margin-bottom: 0; }
+#status:empty { display: none; }

@@ -94,6 +94,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     public static string VersionText => "Version " + Version;
 
+    public static string BrowserName => DesktopBrowser.Current.Name;
+
     internal IShell Shell { get; }
 
     // -- extractions ----------------------------------------------------------
@@ -407,6 +409,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public async Task StartAsync()
     {
         AppLog.Info("start", $"TOC Extractor {Version} started.");
+        AppLog.Info("browser", $"Using {BrowserName} with a separate TOC Extractor profile.");
         AppLog.Info("machine", "This computer: " + TocExtractor.Browser.MachineBudget.Describe() + ".");
         try
         {

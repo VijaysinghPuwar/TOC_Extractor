@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "TOC Extractor · Open Chapters",
+  "version": "2.6.14",
+  "description": "Keep readable FreeWebNovel chapters from open tabs and export an ordered range locally.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["https://freewebnovel.com/*", "https://www.freewebnovel.com/*"],
+  "action": {
+    "default_title": "TOC Extractor – Open Chapters",
+    "default_popup": "popup.html"
+  }
+}

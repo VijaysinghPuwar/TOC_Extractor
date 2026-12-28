@@ -58,6 +58,7 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
     private readonly Dictionary<int, ChapterRow> rowsByNumber = [];
     private CancellationTokenSource? running;
     private RangePreview? preview;
+    private ChromeBook? imported;
     private bool slowConfirmed;
     private CsvLog? log;
     private bool closed;
@@ -353,8 +354,22 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
     private bool CanScan => this.owner.BrowserReady && this.Stage == Stage.Idle && this.NovelUrl.Trim().Length > 0;
 
     [RelayCommand(CanExecute = nameof(CanScan))]
-    private async Task ScanAsync()
+    private Task ScanAsync() => this.ReadBookAsync(null);
+
+    private bool CanImport => this.Stage == Stage.Idle;
+
+    [RelayCommand(CanExecute = nameof(CanImport))]
+    private async Task ImportChromeAsync()
     {
+        if (await this.owner.Shell.PickChromeBookAsync().ConfigureAwait(true) is { } file && this.CanImport)
+        {
+            await this.ReadBookAsync(file).ConfigureAwait(true);
+        }
+    }
+
+    private async Task ReadBookAsync(string? file)
+    {
+        this.imported = null;
         this.Problem = null;
         this.Scan = null;
         this.ScanNotes.Clear();
@@ -362,15 +377,24 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
         this.PlanSummary = "";
         this.ResetChapters([]);
         this.Stage = Stage.Scanning;
-        this.Status = "Scanning. The browser window shows what is being read.";
+        this.Status = file is null ? "Scanning. The browser window shows what is being read." : "Reading Chrome export...";
         this.owner.Remember(this);
         this.session.Pace = this.owner.Pace();
         this.StartLog();
-        this.log?.Info("scan", "Scanning " + this.NovelUrl.Trim(), url: this.NovelUrl.Trim());
+        this.log?.Info("scan", file is null ? "Scanning " + this.NovelUrl.Trim() : "Reading local Chrome export.",
+            url: file is null ? this.NovelUrl.Trim() : null);
         using var cancel = this.Begin();
         try
         {
-            var scan = await this.session.ScanAsync(this.NovelUrl, line => this.post(() => this.Log(line)), cancel.Token)
+            if (file is not null)
+            {
+                this.imported = await ChromeBook.LoadAsync(file, cancel.Token).ConfigureAwait(true);
+                this.NovelUrl = this.imported.Scan.NovelUrl;
+                this.From = this.imported.Scan.FirstNumber;
+                this.To = this.imported.Scan.LastNumber;
+            }
+
+            var scan = this.imported?.Scan ?? await this.session.ScanAsync(this.NovelUrl, line => this.post(() => this.Log(line)), cancel.Token)
                 .ConfigureAwait(true);
             this.Scan = scan;
             foreach (var note in scan.Notes)
@@ -405,11 +429,18 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
                 this.From ??= scan.FirstNumber;
                 this.To ??= scan.LastNumber;
                 this.UpdatePlan();
-                this.Status = "Choose the chapters, then press Save.";
+                this.Status = file is null ? "Choose the chapters, then press Save." : "Imported from Chrome. Choose the chapters, then press Save.";
             }
             else
             {
-                this.Fail(scan.Problem ?? "The scan could not finish.", keepStatus: true);
+                var reason = scan.Problem ?? "The scan could not finish.";
+                if (scan.Obstacle == Obstacle.HumanCheck && Uri.TryCreate(scan.NovelUrl, UriKind.Absolute, out var uri)
+                    && uri.Host is "freewebnovel.com" or "www.freewebnovel.com")
+                {
+                    reason += " If you can read chapters in regular Chrome, use Open Chapters and choose Import from Chrome here.";
+                }
+
+                this.Fail(reason, keepStatus: true);
                 this.Status = scan.Obstacle == Obstacle.SignIn ? "Sign in to continue." : "The scan could not finish.";
             }
         }
@@ -527,7 +558,7 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
 
         this.session.Pace = this.owner.Pace();
         this.slowConfirmed = false;
-        this.preview = this.session.Preview(scan, (int)from, (int)to, this.OutputDirectory);
+        this.preview = this.imported?.Preview((int)from, (int)to) ?? this.session.Preview(scan, (int)from, (int)to, this.OutputDirectory);
 
         // The planner keeps to the chapters the scan found, so 1-50 of a
         // scan that found 1-2 would save 1-2. Say so instead of saving less.
@@ -556,7 +587,8 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>The folder this extraction's book is saved in.</summary>
     internal string? BookFolder => this.Scan is { } scan
-        ? Path.Combine(this.OutputDirectory, BookFiles.FolderName(scan.BookTitle, scan.NovelUrl))
+        ? Path.Combine(this.imported is null ? this.OutputDirectory : Path.Combine(this.OutputDirectory, "Chrome imports"),
+            BookFiles.FolderName(scan.BookTitle, scan.NovelUrl))
         : null;
 
     [RelayCommand(CanExecute = nameof(CanSave))]
@@ -586,7 +618,7 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
         this.owner.Remember(this);
         this.session.Pace = this.owner.Pace();
         this.StartLog();
-        this.PaceNote = this.session.CurrentPaceNote;
+        this.PaceNote = this.imported is null ? this.session.CurrentPaceNote : null;
         this.log?.Info("save", $"Save pressed: chapters {plan.From}-{plan.To}. {plan.Summary}", url: scan.NovelUrl);
         this.LogSettings();
         using var cancel = this.Begin();
@@ -598,9 +630,11 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
                 observer = csv.Observe(observer);
             }
 
-            var result = await this.session.SaveAsync(
-                scan, plan, this.OutputDirectory, this.Text, this.Pdf, this.StartOver,
-                observer, cancel.Token).ConfigureAwait(true);
+            var result = this.imported is { } local
+                ? await local.SaveAsync(plan, this.OutputDirectory, this.session.Pace, this.Text, this.Pdf, this.StartOver,
+                    observer, cancel.Token).ConfigureAwait(true)
+                : await this.session.SaveAsync(scan, plan, this.OutputDirectory, this.Text, this.Pdf, this.StartOver,
+                    observer, cancel.Token).ConfigureAwait(true);
             foreach (var file in result.Files)
             {
                 this.savedFolder = Path.GetDirectoryName(file);
@@ -647,7 +681,7 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
             // Said when all is well too, so no warning is never mistaken for
             // a check that did not run.
             var checkedCount = this.Chapters.Count(row => row.State == ChapterState.Saved && row.Checked);
-            if (flagged.Count == 0 && checkedCount > 0)
+            if (this.imported is null && flagged.Count == 0 && checkedCount > 0)
             {
                 var all = string.Create(CultureInfo.InvariantCulture,
                     $"{(checkedCount == 1 ? "The chapter" : $"All {checkedCount} chapters")} saved this time were checked against the site's pages: nothing left out, nothing saved twice.");
@@ -783,6 +817,13 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
 
     partial void OnNovelUrlChanged(string value)
     {
+        if (this.imported is { } book && value != book.Scan.NovelUrl)
+        {
+            this.imported = null;
+            this.Scan = null;
+            this.UpdatePlan();
+        }
+
         this.ScanCommand.NotifyCanExecuteChanged();
         this.SignInCommand.NotifyCanExecuteChanged();
     }
@@ -797,6 +838,7 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
 
     internal void RefreshCommands()
     {
+        this.ImportChromeCommand.NotifyCanExecuteChanged();
         this.ScanCommand.NotifyCanExecuteChanged();
         this.SignInCommand.NotifyCanExecuteChanged();
         this.FinishSignInCommand.NotifyCanExecuteChanged();

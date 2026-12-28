@@ -468,6 +468,64 @@ public sealed class BrowserPageSourceTests
     }
 
     [Fact]
+    public async Task A_reloading_check_stops_while_a_single_unchanged_check_keeps_waiting()
+    {
+        using var site = new LocalSite();
+        site.Html("/loop", """
+            <title>Just a moment...</title><body>Verify you are human
+            <script>if (Number(sessionStorage.loads || 0) < 2) {
+              sessionStorage.loads = Number(sessionStorage.loads || 0) + 1;
+              setTimeout(() => location.reload(), 2800);
+            }</script></body>
+            """);
+        site.Html("/waiting", "<title>Just a moment...</title><body>Verify you are human</body>");
+        var loop = site.Url("/loop");
+        var waiting = $"http://localhost:{site.Port}/waiting";
+        await using var source = await BrowserPageSource.StartAsync(Guard,
+            new BrowserPageSourceOptions { GrowTo = 3 }, Token);
+        await Assert.ThrowsAsync<HumanCheckException>(() => source.LoadChapterAsync(loop, "h1", "article", Token));
+        await Assert.ThrowsAsync<HumanCheckException>(() => source.LoadChapterAsync(waiting, "h1", "article", Token));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var other = source.WaitForPersonAsync(waiting, TimeSpan.FromMinutes(1), stop.Token);
+        var repeated = source.WaitForPersonAsync(loop, TimeSpan.FromMinutes(1), Token);
+        Assert.False(await repeated.WaitAsync(TimeSpan.FromSeconds(30), Token));
+        Assert.Equal(3, site.Requested.Count(s => s == "/loop"));
+        Assert.False(other.IsCompleted);
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => other);
+    }
+
+    [Fact]
+    public async Task Installed_Google_Chrome_reads_a_local_chapter_and_prints_a_PDF()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("TOC_CHROME") == "1", "Set TOC_CHROME=1 with Google Chrome installed.");
+        using var site = new LocalSite();
+        site.Html("/one", "<h1>Chapter 1</h1><article>On the road.</article>");
+        var scratch = Directory.CreateTempSubdirectory("toc-chrome-");
+        try
+        {
+            await using var source = await BrowserPageSource.StartAsync(Guard, new BrowserPageSourceOptions
+            {
+                Channel = "chrome",
+                UserDataDirectory = Path.Combine(scratch.FullName, "profile"),
+            }, Token);
+            var url = site.Url("/one");
+            var (_, brands) = await source.ProbeAsync(url,
+                "() => navigator.userAgentData.brands.map(b => b.brand).join(',')", TimeSpan.Zero, Token);
+            Assert.Contains("Google Chrome", brands, StringComparison.Ordinal);
+            var chapter = await source.LoadChapterAsync(url, "h1", "article", Token);
+            Assert.Equal("On the road.", chapter.Body.Trim());
+            var pdf = Path.Combine(scratch.FullName, "test.pdf");
+            await PdfBook.WriteAsync("Book", [("Chapter 1", chapter.Body)], pdf, "chrome", Token);
+            Assert.True(new FileInfo(pdf).Length > 1000);
+        }
+        finally
+        {
+            scratch.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task A_check_that_says_it_cannot_finish_ends_the_wait_early()
     {
         using var site = new LocalSite();

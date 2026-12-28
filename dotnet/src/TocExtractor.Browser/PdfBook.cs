@@ -33,18 +33,26 @@ public sealed class PdfBook
     /// <summary>How many PDFs print at once: one per 16 tabs the machine can carry, at least one.</summary>
     internal static int AtOnce(int mostTabs) => Math.Max(1, mostTabs / 16);
 
+    public static Task WriteAsync(
+        string title,
+        IReadOnlyList<(string Heading, string Body)> chapters,
+        string path,
+        CancellationToken cancellationToken = default) =>
+        WriteAsync(title, chapters, path, null, cancellationToken);
+
     public static async Task WriteAsync(
         string title,
         IReadOnlyList<(string Heading, string Body)> chapters,
         string path,
-        CancellationToken cancellationToken = default)
+        string? channel,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(chapters);
 
         await Printing.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await PrintAsync(title, chapters, path, cancellationToken).ConfigureAwait(false);
+            await PrintAsync(title, chapters, path, channel, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -56,14 +64,15 @@ public sealed class PdfBook
         string title,
         IReadOnlyList<(string Heading, string Body)> chapters,
         string path,
+        string? channel,
         CancellationToken cancellationToken)
     {
         using var playwright = await Playwright.CreateAsync().ConfigureAwait(false);
 
-        // The full Chromium in its new headless mode: the app downloads that
-        // build only, not the separate headless shell.
+        // Print offline in a fresh process. If Chrome is absent, the app
+        // downloads full Chromium without the separate headless shell.
         await using var browser = await playwright.Chromium.LaunchAsync(
-            new BrowserTypeLaunchOptions { Headless = true, Channel = "chromium" }).ConfigureAwait(false);
+            new BrowserTypeLaunchOptions { Headless = true, Channel = channel ?? "chromium" }).ConfigureAwait(false);
         var page = await browser.NewPageAsync().ConfigureAwait(false);
 
         // Offline: a chapter's text is data, and nothing in it may reach out.

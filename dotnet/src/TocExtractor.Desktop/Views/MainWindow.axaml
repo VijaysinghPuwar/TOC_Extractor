@@ -95,6 +95,9 @@
                            AutomationProperties.Name="Novel page" IsEnabled="{Binding !FormLocked}" />
                   <Button x:Name="ScanButton" Classes="primary" Content="Scan" Command="{Binding ScanCommand}"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                  <Button x:Name="ImportChromeButton" Classes="quiet" Content="Import from Chrome"
+                          Command="{Binding ImportChromeCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                          ToolTip.Tip="Choose a .tocbook saved by the Open Chapters Chrome companion." />
                 </StackPanel>
 
                 <Border x:Name="ScanCard" Classes="card" IsVisible="{Binding HasScan}">
@@ -324,6 +327,13 @@
                 <ComboBoxItem Content="Light" />
                 <ComboBoxItem Content="Dark" />
               </ComboBox>
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+              <TextBlock Classes="label" Text="Browser" />
+              <TextBlock x:Name="BrowserName" Text="{x:Static vm:MainViewModel.BrowserName}" />
+              <TextBlock Classes="hint" TextWrapping="Wrap"
+                         Text="TOC Extractor uses a separate browser profile. You may need to sign in to a site again." />
             </StackPanel>
 
             <StackPanel Spacing="8">

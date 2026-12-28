@@ -320,6 +320,8 @@ public sealed class ParallelTests
         Assert.Equal(harness.Window.Bounds.Height, panel.Bounds.Height, 1);
         Assert.True(Visible(harness, "OpenLogFolderButton"));
         Assert.True(Visible(harness, "ThemeBox"));
+        Assert.True(Visible(harness, "BrowserName"));
+        Assert.Equal(MainViewModel.BrowserName, harness.Window.FindControl<TextBlock>("BrowserName")!.Text);
         Assert.True(Visible(harness, "KeepLogBox"));
         SaveShot(harness.Window, "settings");
 

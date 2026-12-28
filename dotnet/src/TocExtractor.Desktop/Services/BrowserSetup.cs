@@ -8,7 +8,7 @@ public sealed record BrowserSetup(
     Func<IProgress<InstallProgress>, CancellationToken, Task> InstallAsync)
 {
     public static BrowserSetup Real { get; } = new(
-        BrowserInstaller.IsInstalledAsync,
+        DesktopBrowser.Current.IsReadyAsync,
         (progress, token) => BrowserInstaller.InstallAsync(progress, token));
 
     /// <summary>Already there. For tests and for runs that bring their own browser.</summary>

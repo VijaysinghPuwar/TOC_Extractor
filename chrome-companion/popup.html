@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>TOC Extractor</title>
+<link rel="stylesheet" href="popup.css">
+<header><strong>TOC Extractor</strong><span>Open chapters</span></header>
+<h1 id="book">Looking for a book…</h1>
+<p id="source">Open a FreeWebNovel book or chapter in this tab.</p>
+<main hidden>
+  <div class="row">
+    <button id="single">Keep this chapter</button>
+    <button id="batch" class="light">Collect open tabs</button>
+  </div>
+  <p>Reads loaded chapters of this book in this window. No new pages are requested.</p>
+  <section>
+    <div class="row"><strong id="count"></strong><button id="forget" class="link">Clear book</button></div>
+    <div class="row range">
+      <label>First<input type="number" min="1" max="100000" id="first" value="1"></label>
+      <label>Last<input type="number" min="1" max="100000" id="last" value="50"></label>
+    </div>
+    <progress max="50" value="0"></progress>
+    <p id="missing"></p>
+    <div class="row"><button id="txt">Save TXT</button><button id="bundle" class="light">Save for desktop</button></div>
+  </section>
+</main>
+<p role="status" aria-live="polite" id="status"></p>
+<script type="module" src="popup.js"></script>
+</html>

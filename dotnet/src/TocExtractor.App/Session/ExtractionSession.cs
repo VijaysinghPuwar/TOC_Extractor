@@ -58,15 +58,18 @@ public sealed record SessionEnvironment
 
     public required string BrowserProfileDirectory { get; init; }
 
+    public string? BrowserChannel { get; init; }
+
     public IHostResolver? Resolver { get; init; }
 
-    /// <summary>The real thing: Chromium with a persistent profile, and robots.txt over HTTP.</summary>
+    /// <summary>The desktop browser with a persistent profile, and robots.txt over HTTP.</summary>
     public static SessionEnvironment Default(Action<string> warn) => new()
     {
         StartSource = static async (guard, options, token) =>
             await BrowserPageSource.StartAsync(guard, options, token).ConfigureAwait(false),
         FetchRobots = (url, agent) => RobotsHttp.Fetch(url, agent, warn),
-        BrowserProfileDirectory = AppPaths.BrowserProfile,
+        BrowserProfileDirectory = DesktopBrowser.Current.ProfileDirectory,
+        BrowserChannel = DesktopBrowser.Current.Channel,
     };
 }
 
@@ -138,6 +141,7 @@ public sealed class ExtractionSession(SessionEnvironment environment) : IAsyncDi
             var options = new BrowserPageSourceOptions
             {
                 Headless = false,
+                Channel = environment.BrowserChannel,
                 UserDataDirectory = environment.BrowserProfileDirectory,
                 UserAgent = settings.UserAgent == Robots.DefaultUserAgent ? null : settings.UserAgent,
                 OperationBudget = settings.PageBudget,

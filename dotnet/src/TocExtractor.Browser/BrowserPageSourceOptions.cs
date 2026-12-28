@@ -5,6 +5,9 @@ public sealed record BrowserPageSourceOptions
 {
     public bool Headless { get; init; } = true;
 
+    /// <summary>Playwright browser channel. Null uses the default Playwright build.</summary>
+    public string? Channel { get; init; }
+
     public string? UserAgent { get; init; }
 
     /// <summary>Path to a stored session, so a previous sign-in is reused.</summary>

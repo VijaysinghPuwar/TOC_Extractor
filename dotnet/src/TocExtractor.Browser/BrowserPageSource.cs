@@ -210,6 +210,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
                 new BrowserTypeLaunchPersistentContextOptions
                 {
                     Headless = this.options.Headless,
+                    Channel = this.options.Channel,
                     UserAgent = this.options.UserAgent,
                     Timeout = 30000,
                 }).ConfigureAwait(false);
@@ -217,7 +218,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
         else
         {
             this.browser = await chromium.LaunchAsync(
-                new BrowserTypeLaunchOptions { Headless = this.options.Headless }).ConfigureAwait(false);
+                new BrowserTypeLaunchOptions { Headless = this.options.Headless, Channel = this.options.Channel }).ConfigureAwait(false);
             this.context = await this.browser.NewContextAsync(
                 new BrowserNewContextOptions
                 {
@@ -1191,6 +1192,9 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
         var shown = false;
         var clear = 0;
         var broken = 0;
+        // Count new main documents, never polls or widget reloads. One
+        // unchanged check must keep waiting for a reader who stepped away.
+        var checks = new Dictionary<IPage, HashSet<GuardedNavigation>>();
         while (watch.Elapsed < timeout)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -1213,7 +1217,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
 
                 // A check that says it cannot finish holds nobody up: no one
                 // can pass it. It ends only the wait of the book on its site.
-                if (await PageSaysAsync(page, BrokenCheckScript).ConfigureAwait(false))
+                if (this.RepeatedCheck(page, checks) || await PageSaysAsync(page, BrokenCheckScript).ConfigureAwait(false))
                 {
                     failing = true;
                     continue;
@@ -1235,8 +1239,7 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
                 }
             }
 
-            // Waiting for a person is pointless when the check says it cannot
-            // finish for anyone: the site is failing, not the reader.
+            // Allow a final reload to finish before declaring a loop.
             broken = failing ? broken + 1 : 0;
             if (broken >= BrokenLooks)
             {
@@ -1256,6 +1259,26 @@ public sealed partial class BrowserPageSource : IPageSource, IPageProbe, IHumanG
         }
 
         return false;
+    }
+
+    private bool RepeatedCheck(IPage page, Dictionary<IPage, HashSet<GuardedNavigation>> checks)
+    {
+        lock (this.held)
+        {
+            var slot = this.held.Find(s => s.Page == page);
+            if (slot?.Document is not { FinalUrl: { } url } document || url != slot.CheckUrl)
+            {
+                return false;
+            }
+
+            if (!checks.TryGetValue(page, out var documents))
+            {
+                checks[page] = documents = [];
+            }
+
+            documents.Add(document);
+            return documents.Count >= 3;
+        }
     }
 
     private static async Task<bool> IsLockedAsync(IPage page)
