@@ -256,6 +256,61 @@ public sealed class BrowserPageSourceTests
     }
 
     [Fact]
+    public async Task A_passed_check_is_read_once_on_its_own_tab_even_while_another_site_is_waiting()
+    {
+        using var site = new LocalSite();
+        site.Html("/book", """
+            <title>Just a moment… | Fictionzone</title>
+            <body>Security check<script>
+              setTimeout(() => {
+                document.title = 'Book';
+                document.body.innerHTML = '<h1>Chapter 1</h1><article>Cleared.</article>';
+              }, 1200);
+            </script></body>
+            """);
+        site.Html("/other", "<title>Just a moment...</title><body>Verify you are human</body>");
+        var url = site.Url("/book");
+        var other = $"http://localhost:{site.Port}/other";
+        await using var source = await BrowserPageSource.StartAsync(
+            Guard, new BrowserPageSourceOptions { MaxPages = 3, GrowTo = 4, LightPages = true }, Token);
+        await Assert.ThrowsAsync<HumanCheckException>(() => source.ProbeAsync(url, "() => 'bad'", TimeSpan.Zero, Token));
+        await Assert.ThrowsAsync<HumanCheckException>(() => source.LoadChapterAsync(other, "h1", "article", Token));
+        Assert.True(await source.WaitForPersonAsync(url, TimeSpan.FromSeconds(15), Token));
+        var chapter = await source.LoadChapterAsync(url, "h1", "article", Token);
+        Assert.Equal("Cleared.", chapter.Body);
+        Assert.Single(site.Requested, path => path == "/book");
+        Assert.Contains(other, source.TabUrls);
+        await Assert.ThrowsAsync<HumanCheckException>(() => source.LoadChapterAsync(url, "h1", "article", Token));
+        Assert.Equal(2, site.Requested.Count(path => path == "/book"));
+    }
+
+    [Fact]
+    public async Task A_check_that_left_the_book_never_hands_the_new_page_to_the_retry()
+    {
+        using var site = new LocalSite();
+        site.Html("/book", "<title>Just a moment...</title><body><script>setTimeout(() => location.href = '/other', 1200)</script></body>");
+        site.Html("/other", "<h1>Chapter 2</h1><article>Different book.</article>");
+        await using var source = await BrowserPageSource.StartAsync(
+            Guard, new BrowserPageSourceOptions { GrowTo = 2 }, Token);
+        var url = site.Url("/book");
+        await Assert.ThrowsAsync<HumanCheckException>(() => source.LoadChapterAsync(url, "h1", "article", Token));
+        Assert.True(await source.WaitForPersonAsync(url, TimeSpan.FromSeconds(15), Token));
+        await Assert.ThrowsAsync<HumanCheckException>(() => source.ProbeAsync(url, "() => 'other'", TimeSpan.Zero, Token));
+        Assert.Equal(2, site.Requested.Count(path => path == "/book"));
+    }
+
+    [Fact]
+    public async Task The_index_reader_never_replays_a_request_at_a_redirect_target()
+    {
+        using var site = new LocalSite();
+        site.Redirect("/index", site.Url("/other")).Html("/other", "wrong").Html("/ok", "{}");
+        await using var source = await StartAsync();
+        Assert.Equal((302, ""), await source.PostIndexAsync(site.Url("/index"), "{}", Token));
+        Assert.DoesNotContain("/other", site.Requested);
+        Assert.Equal((200, "{}"), await source.PostIndexAsync(site.Url("/ok"), "{}", Token));
+    }
+
+    [Fact]
     public async Task A_check_stays_on_its_tab_for_the_person_while_other_work_goes_on()
     {
         using var site = new LocalSite();
@@ -563,6 +618,20 @@ public sealed class BrowserPageSourceTests
         var audit = TextAudit.Compare(chapter.PageText, chapter.Body);
         Assert.False(audit.LeftOutStory);
         Assert.False(audit.DoubledText);
+    }
+
+    [Fact]
+    public async Task A_FanMTL_source_notice_with_an_invisible_separator_keeps_the_previous_sentence()
+    {
+        const string Story = "The wind rose. Even with the lamp lit, the far end of the bridge was hard to see.";
+        using var site = new LocalSite();
+        site.Html("/chapter", $"<h1>Chapter 99</h1><article><p>{Story} The source of this chapter is novelp\u2060ing.com.</p></article>");
+        await using var source = await StartAsync();
+        var chapter = await source.LoadChapterAsync(site.Url("/chapter"), "h1", "article", Token);
+        var saved = TextCleaner.Clean(chapter.Body).Text;
+        Assert.Equal(Story, saved);
+        Assert.Equal(Story, TextCleaner.Clean(chapter.PageText!).Text);
+        Assert.Equal(0, TextAudit.Compare(chapter.PageText!, saved).LeftOutWords);
     }
 
     [Fact]

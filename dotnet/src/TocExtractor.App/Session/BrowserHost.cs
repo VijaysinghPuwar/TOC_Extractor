@@ -195,7 +195,21 @@ public sealed class BrowserHost(NovelEnvironment environment) : IAsyncDisposable
 
             try
             {
-                this.source = await this.Environment.StartSource(this.Guard, options, cancellationToken).ConfigureAwait(false);
+                // Retry a stalled cold launch inside the shared startup lock.
+                // StartAsync disposes the first driver before returning a failure.
+                try
+                {
+                    this.source = await this.Environment.StartSource(this.Guard, options, cancellationToken).ConfigureAwait(false);
+                }
+                catch (TimeoutException)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    this.source = await this.Environment.StartSource(this.Guard, options, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch (TimeoutException exception)
+            {
+                throw new SessionException("Could not start the browser. Close any TOC Extractor browser windows and scan again.", exception);
             }
             catch (Microsoft.Playwright.PlaywrightException exception)
             {
@@ -330,6 +344,12 @@ public sealed class BrowserHost(NovelEnvironment environment) : IAsyncDisposable
                     ? probe
                     : throw new InvalidOperationException("this browser cannot inspect pages"))
                 .ProbeAsync(url, script, settle, cancellationToken).ConfigureAwait(false);
+
+        public async Task<(int Status, string Json)> PostIndexAsync(string url, string json, CancellationToken cancellationToken) =>
+            await (await this.CurrentAsync(cancellationToken).ConfigureAwait(false) is IPageProbe probe
+                    ? probe
+                    : throw new InvalidOperationException("this browser cannot inspect pages"))
+                .PostIndexAsync(url, json, cancellationToken).ConfigureAwait(false);
 
         public async Task<bool> WaitForPersonAsync(TimeSpan timeout, CancellationToken cancellationToken = default) =>
             await this.CurrentAsync(cancellationToken).ConfigureAwait(false) is IHumanGate gate

@@ -152,6 +152,37 @@ public sealed class ParallelAndLogTests
     }
 
     [Fact]
+    public async Task A_startup_timeout_is_retried_once_for_all_waiting_books()
+    {
+        var starts = 0;
+        var environment = Environment() with
+        {
+            StartSource = (_, _, _) => ++starts == 1 ? throw new TimeoutException()
+                : Task.FromResult<Core.Pages.IPageSource>(new StubPageSource(Book.Pages(1))),
+        };
+        await using var host = new BrowserHost(environment);
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => host.SourceAsync(TimeSpan.FromSeconds(5), Token)));
+        Assert.Equal(2, starts);
+    }
+
+    [Fact]
+    public async Task A_persistent_startup_timeout_returns_a_session_error()
+    {
+        var starts = 0;
+        await using var host = new BrowserHost(Environment() with
+        {
+            StartSource = (_, _, _) =>
+            {
+                starts++;
+                throw new TimeoutException();
+            },
+        });
+        var failure = await Assert.ThrowsAsync<SessionException>(() => host.SourceAsync(TimeSpan.FromSeconds(5), Token));
+        Assert.Contains("Could not start the browser", failure.Message, StringComparison.Ordinal);
+        Assert.Equal(2, starts);
+    }
+
+    [Fact]
     public async Task Every_extraction_shares_one_browser()
     {
         var starts = 0;

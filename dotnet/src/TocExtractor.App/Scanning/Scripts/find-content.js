@@ -93,7 +93,7 @@
   const visible = (el) => !!(el.offsetParent || el.getClientRects().length)
     && getComputedStyle(el).visibility !== 'hidden'
     && !el.closest('a, button, form, nav, [hidden], [aria-hidden="true"]');
-  const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6, [class*=title], [class*=Title]')]
+  const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6, [class*=title], [class*=Title], span.chapter')]
     .filter(h => clean(h.innerText).length > 0 && clean(h.innerText).length < 300 && visible(h));
   const naming = headings.filter(h => chapterWord.test(clean(h.innerText)))
     .sort((x, y) => clean(x.innerText).length - clean(y.innerText).length);

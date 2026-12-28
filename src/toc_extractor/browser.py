@@ -99,6 +99,7 @@ READABLE_TEXT_JS = r"""(element) => {
     'embed', 'ins', 'video', 'audio', 'canvas', 'svg', 'button', 'select',
     'form', 'nav', 'aside', '[hidden]', '[aria-hidden="true"]',
     '[role="navigation"]', '[role="complementary"]',
+    '#article div[id^="bg-ssp-"]', '#article div[id^="pf-"]',
   ].join(', ');
   const marker = new RegExp(
     '(?:^|[\\s_-])(?:ads?|adsbygoogle|advert\\w*|sponsor\\w*|banner|promo\\w*'

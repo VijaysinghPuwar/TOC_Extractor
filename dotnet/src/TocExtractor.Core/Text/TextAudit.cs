@@ -80,7 +80,9 @@ public sealed partial record TextAudit(
         var onPage = Count(pageLines);
         foreach (var (line, times) in Count(savedLines))
         {
-            if (line.Length >= DoubledLineChars && times > onPage.GetValueOrDefault(line))
+            // Removing an inline ad can change a line's boundaries. A
+            // paragraph saved only once cannot be a duplicate.
+            if (times > 1 && line.Length >= DoubledLineChars && times > onPage.GetValueOrDefault(line))
             {
                 doubled++;
             }

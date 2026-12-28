@@ -80,6 +80,14 @@
   [
    "&lt;i&gt;Hmm.&lt;/i&gt; She frowned.<br/>",
    "Hmm. She frowned."
+  ],
+  [
+   "The lantern went out. \ud835\udc87\ud835\udc93\ud835\ude5a\ud835\udc86\ud835\udd00\ud835\udcee\ud835\udceb\ud835\udc8f\ud835\udcf8\ud835\ude6b\ud835\udcee\ud835\udcf5.\ud835\udcec\ud835\ude64\ud835\ude62",
+   "The lantern went out."
+  ],
+  [
+   "Did it? \ud835\udcbb\ud835\ude33\u212f\u212f\ud835\udc64\u212f\ud835\udcb7\ud835\ude2f\u2134\ud835\udccb\u212f\ud835\ude2d.\ud835\udc50\u2134\ud835\udc5a",
+   "Did it?"
   ]
  ],
  "keep": [
@@ -101,6 +109,8 @@
   "\"Unlike me, who leads by example and cares for my disciples, I will have people truly follow me.\"",
   "The farmer led the oxen to the fields that lay beside the roads by the river.",
   "Fish & chips, R&D and AT&T; but &copy; and &bogus; stay as written.",
-  "<The Authority, [Vintage Clock (EX)] has confirmed the presence of Hostility.>"
+  "<The Authority, [Vintage Clock (EX)] has confirmed the presence of Hostility.>",
+  "The message mentioned \ud835\udc87\ud835\udc93\ud835\ude5a\ud835\udc86\ud835\udd00\ud835\udcee\ud835\udceb\ud835\udc8f\ud835\udcf8\ud835\ude6b\ud835\udcee\ud835\udcf5.\ud835\udcec\ud835\ude64\ud835\ude62 in passing.",
+  "That was the label. \ud835\udccd\ud835\udcce\ud835\udccf.\ud835\udcec\ud835\ude64\ud835\ude62"
  ]
 }

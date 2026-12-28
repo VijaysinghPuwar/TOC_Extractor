@@ -27,6 +27,125 @@ public sealed class ScannerScriptTests
         $"<tr class=\"chapter-row\"><td><a href=\"/fiction/7/a-book/chapter/{id}/{n}-{name}\">{n}. {name}</a></td></tr>";
 
     [Fact]
+    public async Task The_numbered_MTL_index_wins_over_a_repeated_title_slug_and_teaser_without_opening_the_tab()
+    {
+        using var site = new LocalSite();
+        site.Html("/novel/book/", """
+            <button data-tab="chapters" onclick="document.querySelector('h1').textContent = 'Clicked'">Chapters</button>
+            <h1>Original</h1><div class="i">2064<small>Chapters</small></div>
+            <a href="chapter-1352-second/">Chapter 1352</a>
+            <div hidden data-panel="chapters">
+              <a class="ch-link" href="chapter-1352-first/"><strong>#1352</strong> First</a>
+              <a class="ch-link" href="chapter-1353/"><strong>#1353</strong></a>
+              <a class="ch-link" href="chapter-1354-next/"><strong>#1354</strong> Next</a>
+              <a class="ch-link" href="chapter-1352-second/"><strong>#1355</strong> Chapter 1352: Second</a>
+            </div>
+            """);
+        await using var source = await StartAsync();
+        var (_, json) = await source.ProbeAsync(site.Url("/novel/book/"), FindChapters, TimeSpan.Zero, Token);
+        using var result = JsonDocument.Parse(json);
+        Assert.Equal("Original", result.RootElement.GetProperty("title").GetString());
+        Assert.Equal(2064, result.RootElement.GetProperty("total").GetInt32());
+        Assert.Equal([1352, 1353, 1354, 1355], Chapters(json).Select(c => c.Number).Order());
+        Assert.EndsWith("chapter-1352-second/", Chapters(json).Single(c => c.Number == 1355).Url, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Fanmtl_only_skips_the_tab_and_page_zero_when_the_list_is_present(bool populated)
+    {
+        using var site = new LocalSite();
+        var row = populated ? "<a href='/novel/book_1.html'>Chapter 1</a>" : "";
+        site.Html("/novel/book.html", $$"""
+            <a class="_on" data-tab="chapters" href="?tab=chapters">Chapters</a>
+            <section id="chapters" class="_on"><div id="chpagedlist">
+              <ul class="pagination"><li class="active">1</li>
+                <li><a data-ajax-update="#chpagedlist" href="/list?page=1&amp;wjm=book7">2</a></li></ul>
+              <div class="chapter-list">{{row}}</div>
+            </div></section>
+            """);
+        await using var source = await StartAsync();
+        var (_, json) = await source.ProbeAsync(site.Url("/novel/book.html"), FindChapters, TimeSpan.Zero, Token);
+        using var result = JsonDocument.Parse(json);
+        Assert.Equal(populated ? 0 : 1, result.RootElement.GetProperty("lists").GetArrayLength());
+        Assert.Equal(populated ? site.Url("/list?page=0&wjm=book7") : null, result.RootElement.GetProperty("firstPage").GetString());
+        Assert.Equal(site.Url("/list?page=1&wjm=book7"), result.RootElement.GetProperty("pages")[0].GetProperty("url").GetString());
+    }
+
+    [Theory]
+    [InlineData("<select id='indexselect'><option>1</option><option>2</option></select>")]
+    [InlineData("<script>const config = {totalPage: 2}</script>")]
+    public async Task A_FreeWebNovel_picker_and_its_json_rows_only_supply_this_books_chapters(string picker)
+    {
+        using var site = new LocalSite();
+        const string Path = "/novel/a-book";
+        site.Html(Path, "<ul id='idData'><li><a href='/novel/a-book/chapter-1'>Chapter 1</a></li></ul>" + picker);
+        const string Rows = """
+            <a href="/novel/a-book/chapter-101">Chapter 101</a>
+            <a href="/novel/a-book/chapter-101#top">Chapter 101</a>
+            <a href="/novel/other/chapter-1">Chapter 1</a><a href="/novel/other/chapter-2">Chapter 2</a>
+            <a href="https://other.invalid/novel/a-book/chapter-102">Chapter 102</a>
+            <script>document.body.textContent='executed'</script>
+            """;
+        site.Html("/novel/a-book/", "<pre>" + System.Net.WebUtility.HtmlEncode(JsonSerializer.Serialize(new { code = 200, html = Rows })) + "</pre>");
+        await using var source = await StartAsync();
+        var (_, first) = await source.ProbeAsync(site.Url(Path), FindChapters, TimeSpan.Zero, Token);
+        using var result = JsonDocument.Parse(first);
+        Assert.Equal(2, result.RootElement.GetProperty("indexPages").GetInt32());
+        Assert.Equal(1, Assert.Single(Chapters(first)).Number);
+        var (_, last) = await source.ProbeAsync(site.Url(Path + "/?ajax=chapters&page=2"), FindChapters, TimeSpan.Zero, Token);
+        Assert.Equal(site.Url(Path + "/chapter-101"), Assert.Single(Chapters(last)).Url);
+    }
+
+    [Fact]
+    public async Task A_FreeWebNovel_chapter_uses_the_chapter_label_and_drops_inline_ad_slots()
+    {
+        using var site = new LocalSite();
+        site.Html("/novel/a-book/chapter-101", """
+            <h1>A Book</h1><span class="chapter">Chapter 101: Dawn</span>
+            <div id="article">
+              <p>They finished their breakfast together at the table in the garden.</p>
+              <div id="bg-ssp-42">Ad slot one</div><div id="pf-42">Ad slot two</div>
+              <p>Then they set out for the lake.</p>
+            </div>
+            """);
+        await using var source = await StartAsync();
+        var url = site.Url("/novel/a-book/chapter-101");
+        var (_, json) = await source.ProbeAsync(url, FindContent, TimeSpan.Zero, Token);
+        using var layout = JsonDocument.Parse(json);
+        var chapter = await source.LoadChapterAsync(url, layout.RootElement.GetProperty("title").GetString()!,
+            layout.RootElement.GetProperty("content").GetString()!, Token);
+        Assert.Equal("Chapter 101: Dawn", chapter.Title);
+        Assert.Contains("breakfast", chapter.Body, StringComparison.Ordinal);
+        Assert.Contains("lake", chapter.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Ad slot", chapter.Body, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("chapter-article-title", "chapter-content-refresh__body")]
+    [InlineData("hdr-chapter", "chapter-text")]
+    public async Task An_Omniportal_chapter_uses_the_story_instead_of_the_book_header(string title, string content)
+    {
+        using var site = new LocalSite();
+        const string Path = "/omniportal/fq/7672035246438616089/7672035246438616091";
+        site.Html(Path, $$"""
+            <h1 class="novel-title">A Book</h1>
+            <h1 class="{{title}}">Chapter 1: Outside</h1>
+            <div class="{{content}}"><p>Sunlight reached the stone steps for the first time in months.</p></div>
+            <nav><a href="/other">Discover more books</a></nav>
+            """);
+        await using var source = await StartAsync();
+        var url = site.Url(Path);
+        var (_, json) = await source.ProbeAsync(url, FindContent, TimeSpan.Zero, Token);
+        using var layout = JsonDocument.Parse(json);
+        var chapter = await source.LoadChapterAsync(url, layout.RootElement.GetProperty("title").GetString()!,
+            layout.RootElement.GetProperty("content").GetString()!, Token);
+        Assert.Equal("Chapter 1: Outside", chapter.Title);
+        Assert.Equal("Sunlight reached the stone steps for the first time in months.", chapter.Body.Trim());
+    }
+
+    [Fact]
     public async Task Chapter_addresses_that_carry_an_id_are_numbered_by_title_not_by_id()
     {
         using var site = new LocalSite();

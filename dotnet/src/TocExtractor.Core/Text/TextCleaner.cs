@@ -71,7 +71,7 @@ public static partial class TextCleaner
     private static partial Regex BlankRun { get; }
 
     /// <summary>A last "word" after sentence-ending punctuation at the end of a line.</summary>
-    [GeneratedRegex(@"(?<=[.!?""'\u201d\u2019\]\u3011)\u2026*~\u300d\u300f])[ \t]+(\S{1,24})[ \t]*$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<=[.!?""'\u201d\u2019\]\u3011)\u2026*~\u300d\u300f])[ \t]+(\S{1,40})[ \t]*$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex WatermarkTail { get; }
 
     /// <summary>The plain-letter form of the same tag, cut to one letter.</summary>
@@ -124,6 +124,14 @@ public static partial class TextCleaner
         if (token.All(char.IsAscii))
         {
             return false;
+        }
+
+        // FreeWebNovel appends its domain in mathematical alphabets. Only
+        // normalize the candidate tag, never the surrounding prose.
+        if (token.Contains('.', StringComparison.Ordinal)
+            && token.Normalize(NormalizationForm.FormKC).Equals("freewebnovel.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
         }
 
         var letters = before.EnumerateRunes().Where(Rune.IsLetter).ToList();
@@ -357,7 +365,9 @@ public static partial class TextCleaner
     private static string CutTrailingNotice(string line)
     {
         var breaks = SentenceBreak.Matches(line);
-        for (var k = Math.Max(0, breaks.Count - 2); k < breaks.Count; k++)
+        // Try the last sentence alone first. If it is a complete notice,
+        // testing the last two together also swallows the preceding prose.
+        for (var k = breaks.Count - 1; k >= Math.Max(0, breaks.Count - 2); k--)
         {
             var at = breaks[k].Index + breaks[k].Length;
             var head = line[..at].TrimEnd();

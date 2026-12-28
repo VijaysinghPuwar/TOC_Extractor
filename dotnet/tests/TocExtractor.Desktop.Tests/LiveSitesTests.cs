@@ -18,7 +18,9 @@ namespace TocExtractor.Desktop.Tests;
 /// an entry "url@from-to" saves that range; TOC_LIVE_PARALLEL saves them all
 /// at once; TOC_LIVE_HEADFUL shows the browser, as the app does; TOC_LIVE_FROM saves
 /// from that chapter instead of the first, TOC_LIVE_COUNT that many chapters
-/// instead of five, and TOC_LIVE_OUT into that folder.
+/// instead of five, and TOC_LIVE_OUT into that folder. TOC_LIVE_STRICT
+/// requires every requested range to save without an integrity warning.
+/// TOC_LIVE_PDF writes a PDF alongside each text file.
 /// </summary>
 public sealed class LiveSitesTests
 {
@@ -70,6 +72,8 @@ public sealed class LiveSitesTests
         // An entry can name its own range, "url@from-to"; TOC_LIVE_PARALLEL
         // saves every book at once, as a person running several does.
         var parallel = Environment.GetEnvironmentVariable("TOC_LIVE_PARALLEL") is { Length: > 0 };
+        var strict = Environment.GetEnvironmentVariable("TOC_LIVE_STRICT") is { Length: > 0 };
+        var failures = new string?[books.Length];
         var lines = new string[books.Length];
         async Task RunAsync(int index, JobViewModel job)
         {
@@ -81,10 +85,12 @@ public sealed class LiveSitesTests
             var book = range is null ? entry : entry[..at];
             job.OutputDirectory = output;
             job.Text = true;
+            job.Pdf = Environment.GetEnvironmentVariable("TOC_LIVE_PDF") is { Length: > 0 };
             job.NovelUrl = book;
             var clock = Stopwatch.StartNew();
             await job.ScanCommand.ExecuteAsync(null);
             var line = $"{new Uri(book).Host}: scan {clock.Elapsed.TotalSeconds:0}s: {(job.ScanReady ? job.ScanSummary : "not ready")} {job.Problem}";
+            var success = false;
             if (job.ScanReady)
             {
                 // TOC_LIVE_FROM saves from a later chapter where the book has
@@ -97,7 +103,7 @@ public sealed class LiveSitesTests
                 // long run's text chapter by chapter.
                 var count = int.TryParse(Environment.GetEnvironmentVariable("TOC_LIVE_COUNT"), System.Globalization.CultureInfo.InvariantCulture, out var asked)
                     && asked > 0 ? asked : 5;
-                job.To = Math.Min(range?.Item2 ?? (from + count - 1), job.LastChapter);
+                job.To = range?.Item2 ?? Math.Min(from + count - 1, job.LastChapter);
                 clock.Restart();
                 await job.SaveCommand.ExecuteAsync(null);
                 if (job.Stage == Stage.Idle && job.Problem?.Contains("Press Save again", StringComparison.Ordinal) == true)
@@ -106,9 +112,16 @@ public sealed class LiveSitesTests
                 }
 
                 line += $" | save {job.From}-{job.To} in {clock.Elapsed.TotalSeconds:0}s: {job.Status} {job.Problem}";
+                success = job.Files.Count == (job.Pdf ? 2 : 1) && job.Problem is null && job.Status.StartsWith("Done.", StringComparison.Ordinal)
+                    && job.Chapters.All(row => !row.NeedsLook && !row.IsFailed);
             }
 
             lines[index] = line.Replace('\n', ' ');
+            if ((strict && !success) || job.Problem?.Contains("Could not start the browser", StringComparison.Ordinal) == true)
+            {
+                failures[index] = lines[index];
+            }
+
             Console.WriteLine("live: " + line);
         }
 
@@ -140,6 +153,7 @@ public sealed class LiveSitesTests
         var path = Environment.GetEnvironmentVariable("TOC_LIVE_REPORT") is { Length: > 0 } named ? named : Path.Combine(scratch, "live report.txt");
         await File.WriteAllTextAsync(path, report.ToString(), TestContext.Current.CancellationToken);
         Console.WriteLine($"live: report {path}, log {log.Path}, books {output}");
+        Assert.Empty(failures.OfType<string>());
     }
 
     private static JobViewModel NewJob(MainViewModel viewModel)

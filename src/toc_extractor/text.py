@@ -107,6 +107,9 @@ def _is_watermark(token: str, before: str) -> bool:
         return True
     if token.isascii():
         return False
+    # Only normalize the stylized domain at the end, never the prose.
+    if "." in token and unicodedata.normalize("NFKC", token).lower() == "freewebnovel.com":
+        return True
     letters = [c for c in before if c.isalpha()]
     if not letters or sum(c.isascii() for c in letters) < 0.9 * len(letters):
         return False
@@ -272,7 +275,8 @@ def _notice_signal(text: str) -> bool:
 
 def _cut_trailing_notice(line: str) -> str:
     breaks = list(_SENTENCE_BREAK.finditer(line))
-    for found in breaks[max(0, len(breaks) - 2) :]:
+    # A one-sentence notice must not take the preceding story sentence with it.
+    for found in reversed(breaks[-2:]):
         head = line[: found.end()].rstrip()
         if head and is_site_notice(line[found.end() :].strip()):
             return head

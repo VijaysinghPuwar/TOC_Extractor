@@ -35,16 +35,44 @@ async () => {
   const here = new URL(location.href);
   here.hash = '';
 
+  // FreeWebNovel's chapter picker has page numbers, but no page links.
+  // Its other pages are JSON documents containing rows of HTML. Parse
+  // those in an inert template and accept links for this book alone.
+  const book = here.pathname.replace(/\/$/, '');
+  const novel = /^\/novel\/[^/]+$/.test(book);
+  const fragment = novel && here.searchParams.get('ajax') === 'chapters';
+  const picker = novel && document.querySelector('#idData, #uls');
+  let rows = document, indexPages = null;
+  if (fragment) {
+    const template = document.createElement('template');
+    try {
+      const data = JSON.parse(document.querySelector('pre')?.textContent || document.body.textContent);
+      if ((data.code == null || Number(data.code) === 200) && typeof data.html === 'string') {
+        template.innerHTML = data.html;
+        indexPages = Number(data.totalPage) || null;
+      }
+    } catch { /* an unavailable page contributes no rows */ }
+    rows = template.content;
+  } else if (picker) {
+    const config = [...document.scripts].map(s => s.textContent.match(/\btotalPage["']?\s*:\s*["']?(\d{1,5})\b/)).find(Boolean);
+    indexPages = document.querySelectorAll('#indexselect option').length || Number(config?.[1]) || null;
+  }
+
   const groups = new Map();
   const candidates = [];
   const lists = [];
   const pages = [];
   const firsts = [];
   const byId = new Map();
+  // FanMTL already shows the active tab and the first, zero-based page.
+  // Only treat them as aliases when the list is actually present.
+  const activeList = document.querySelector('#chapters._on #chpagedlist .chapter-list a[href]');
+  let firstPage = null;
   const consider = (a) => {
     let url;
     try { url = new URL(a.getAttribute('href'), document.baseURI); } catch (e) { return; }
     if (!/^https?:$/.test(url.protocol) || url.hostname !== here.hostname) return;
+    if ((fragment || indexPages) && (url.origin !== here.origin || !url.pathname.startsWith(book + '/'))) return;
     url.hash = '';
     const text = clean(a.innerText || a.textContent);
     const tip = clean(a.getAttribute('title'));
@@ -55,7 +83,8 @@ async () => {
     // The whole link text must name a list: "Chapter 417: ..." is a chapter.
     if (/^(?:(?:all|full|complete|view all|show all|see all|more|novel)\s+)?(?:chapters(?:\s+(?:list|index))?|chapter\s+(?:list|index)|table of contents|contents|toc)$/i.test(text)
         || /\/(?:chapters|chapter-list|toc|contents)\/?(?:$|[?#])/i.test(url.pathname + url.search)) {
-      if (href !== here.href) lists.push({ url: href, text });
+      const active = activeList && a.matches('a._on[data-tab="chapters"]') && url.pathname === here.pathname;
+      if (href !== here.href && !active) lists.push({ url: href, text });
     }
     // "Start reading" and "First chapter" buttons lead to chapter 1, which a
     // newest-first list may never show.
@@ -69,11 +98,20 @@ async () => {
     // tags that also look like numbers cost at most one visit.
     if (/^\d{1,4}$/.test(text) || /^(?:next|next page|›|»|>|>>|last|last page|»»)$/i.test(text)) {
       pages.push({ url: href, text, pattern: href.replace(/\d+/g, '#') });
+      if (activeList && text === '2' && url.searchParams.get('page') === '1'
+          && a.matches('[data-ajax-update="#chpagedlist"]')
+          && clean(document.querySelector('#chpagedlist .pagination li.active')?.textContent) === '1') {
+        url.searchParams.set('page', '0');
+        firstPage = url.href;
+      }
     }
 
     const parts = url.pathname.split('/').filter(Boolean);
     if (parts.length === 0) return;
-    const number = numberIn(text) ?? numberIn(tip) ?? numberInUrl(url.pathname);
+    // MTL-Novel numbers the row separately. Both the translated heading
+    // and its slug can repeat an earlier chapter number.
+    const ordinal = a.matches('.ch-link') && clean(a.querySelector(':scope > strong')?.textContent).match(/^#(\d{1,6})$/);
+    const number = ordinal ? Number(ordinal[1]) : numberIn(text) ?? numberIn(tip) ?? numberInUrl(url.pathname);
     // An id address groups by everything but its id and name; its place in
     // the book is settled below, from the ids, when its title has no number.
     // The same chapter can be linked twice ("Start reading", then its row
@@ -105,14 +143,14 @@ async () => {
     // later title runs a few behind. Read by the title's number alone, those
     // links left the book's group, and a 938-chapter book listed 195. The
     // address's own number places the link in its group instead.
-    let ats = at(number);
+    let ats = at(ordinal ? numberInUrl(url.pathname) ?? number : number);
     if (!ats.length) {
       const own = numberInUrl(url.pathname);
       if (own !== null) ats = at(own);
     }
     const stems = ats.length ? ats.map(m => last.slice(0, m.index)) : [last.replace(/\d+/g, '#')];
     const keys = [...new Set(stems)].map(stem => url.hostname + '/' + folder + '|' + stem);
-    candidates.push({ url: href, number, title: text || tip, keys });
+    candidates.push({ url: href, number, title: text || tip, keys, ordinal });
   };
   // A chapter list behind a tab that loads only when pressed (novellunar:
   // "Synopsis | Chapters (1472)"): press it once, and give the list a few
@@ -130,7 +168,9 @@ async () => {
     window.__tocExtractorTabFor = location.href;
     window.__tocExtractorTabPresses = 0;
   }
-  const tab = window.__tocExtractorTabPresses < 3
+  // The full list can already be in the HTML, behind a CSS-only tab.
+  const populated = document.querySelector('[data-panel="chapters"] .ch-link[href] > strong');
+  const tab = !populated && window.__tocExtractorTabPresses < 3
     && [...document.querySelectorAll('button, [role=tab], a[href^="#"], a:not([href])')]
       .find(el => listTab.test(clean(el.innerText || el.textContent)));
   if (tab) {
@@ -144,14 +184,14 @@ async () => {
     else if (numberedLinks() < before) { try { tab.click(); } catch (e) { /* as it is */ } window.__tocExtractorTabPresses = 3; }
   }
 
-  for (const a of document.querySelectorAll('a[href]')) consider(a);
+  for (const a of rows.querySelectorAll('a[href]')) consider(a);
 
   // A list the page pages through by itself (numbered buttons with no
   // address) shows only some of its chapters; the page as the site sent it
   // usually holds them all. Read once per page, not on every settle pass.
   const clientPager = [...document.querySelectorAll('a:not([href]), button, li[data-page], [role=button]')]
     .filter(el => /^\d{1,4}$/.test(clean(el.innerText || el.textContent))).length >= 2;
-  if (clientPager) {
+  if (clientPager && !fragment && !indexPages) {
     try {
       if (!window.__tocExtractorServed || window.__tocExtractorServedFor !== location.href) {
         window.__tocExtractorServedFor = location.href;
@@ -184,7 +224,7 @@ async () => {
       : c.keys.reduce((a, b) => (votes.get(b) > votes.get(a) ? b : a));
     if (!groups.has(key)) groups.set(key, new Map());
     const group = groups.get(key);
-    if (!group.has(c.url)) group.set(c.url, { url: c.url, number: c.number, title: c.title, key });
+    if (!group.has(c.url) || c.ordinal) group.set(c.url, { url: c.url, number: c.number, title: c.title, key });
   }
 
   // The winning group, or the group the scanner already locked onto: once
@@ -192,11 +232,12 @@ async () => {
   // for links that follow it, so another book's links cannot join.
   const locked = window.__tocExtractorKey || null;
   let best = [];
+  let bestCount = 0;
   for (const [key, group] of groups) {
     if (locked && key !== locked) continue;
     const items = [...group.values()];
     const distinct = new Set(items.map(i => i.number)).size;
-    if (distinct > new Set(best.map(i => i.number)).size) best = items;
+    if (distinct > bestCount) { best = items; bestCount = distinct; }
   }
 
   const meta = document.querySelector('meta[property="og:title"]');
@@ -240,7 +281,7 @@ async () => {
   if (total === null) {
     // A tab or heading that is only the count: "Chapters (1472)"; or
     // novelfire's novel page, "<strong>938</strong><small>Chapters</small>".
-    const said = [...document.querySelectorAll('button, [role=tab], a, li, span, h2, h3, h4')]
+    const said = [...document.querySelectorAll('button, [role=tab], a, li, span, h2, h3, h4, div.i')]
       .map(el => clean(el.textContent).match(/^chapters?\s*[(\[]\s*(\d[\d,]{0,6})\s*[)\]]$|^(\d[\d,]{0,6})\s*chapters?$/i))
       .filter(Boolean)
       .map(m => Number((m[1] || m[2]).replace(/,/g, '')));
@@ -254,6 +295,8 @@ async () => {
     chapters: best,
     lists,
     pages,
+    firstPage,
+    indexPages: Number.isSafeInteger(indexPages) && indexPages > 0 && indexPages <= 100000 ? indexPages : null,
     firsts,
     challenge: /just a moment|verify you are (?:a )?human|checking your browser|cf-chl|g-recaptcha|h-captcha/i
       .test(document.title + ' ' + text) && best.length === 0,

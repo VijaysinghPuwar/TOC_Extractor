@@ -59,7 +59,10 @@ public sealed class TextAuditTests
         // The saved line is the page line with a trailing tag removed.
         var page = Paragraph(1) + " [ad]";
 
-        Assert.False(TextAudit.Compare(page, Paragraph(1)).LeftOutStory);
+        var audit = TextAudit.Compare(page, Paragraph(1));
+        Assert.False(audit.LeftOutStory);
+        Assert.False(audit.DoubledText);
+        Assert.True(TextAudit.Compare(page, Story(1, 1)).DoubledText);
     }
 
     [Fact]

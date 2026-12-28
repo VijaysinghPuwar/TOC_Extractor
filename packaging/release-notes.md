@@ -1,4 +1,4 @@
-A busy site now slows every book reading it together, so chapters are no longer lost to "too many requests".
+FanMTL now skips two redundant page loads on the book tested. MTL-Novel keeps chapters whose translated titles repeat an earlier number.
 
 ## Download
 
@@ -8,11 +8,28 @@ A busy site now slows every book reading it together, so chapters are no longer 
 | Mac with Intel | `TOC-Extractor-*-macos-x64.dmg` |
 | Windows 10 or 11 | `TOC-Extractor-*-windows-x64-setup.exe` |
 
-Download only the file for your computer; "Source code" is for developers.
+On Mac, open the DMG and drag TOC Extractor to Applications. The app is not notarized. If macOS blocks the first launch, use System Settings > Privacy & Security > Open Anyway.
 
-**Mac:** open the `.dmg` and drag TOC Extractor onto Applications. The app is not notarized, so the first time macOS may refuse to open it: go to System Settings > Privacy & Security and click Open Anyway.
+On Windows, run the installer. It adds TOC Extractor to the Start menu without requiring administrator access.
 
-**Windows:** run the setup and follow the steps; no administrator needed. It adds TOC Extractor to the Start menu. If SmartScreen appears, choose More info, then Run anyway.
+## What changed in 2.6.13
+
+- **FanMTL** now reads the chapter list already on the book page. A fix to site notice cleanup also preserves the preceding sentence. Save older affected ranges in a new folder to replace any missing text.
+- **MTL-Novel** now reads the numbered rows directly, even behind a closed tab. This recovered chapters 1355 and 1716 in the 2,064-chapter book tested.
+- **FreeWebNovel** now reads the chapter page picker and checks that each page belongs to the same book. Repeated pages trigger a warning.
+- **Fictionzone** now reads Omniportal `fq` chapter lists without rounding long IDs and stops before the first locked chapter.
+- **Browser checks** can resume on the same tab after you complete verification. The app retries a stalled browser launch once.
+
+## Verification
+
+The FanMTL and MTL-Novel books listed 251 and 2,064 chapters. We checked 23 chapters across six ranges, including the two missing entries. All six PDFs matched the text exports after removing layout differences.
+
+**FreeWebNovel and Fictionzone required verification during both live runs.** Local browser and scanner tests cover their layouts and pagination. Live exports remain unverified, and the sites may still refuse access.
+
+[Full test record](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.13/docs/2.6.13-tests.md)
+
+<details>
+<summary>Earlier releases</summary>
 
 ## What is new in 2.6.12
 
@@ -170,3 +187,5 @@ Also:
 ## A note on running many at once
 
 Forty at a time is a stress test, not a recommendation. On a 16 GB machine it finishes and every chapter is correct, but memory runs out and the work ends up waiting on the disk. Around eight at a time is what that machine sustains comfortably.
+
+</details>
