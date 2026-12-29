@@ -1,4 +1,4 @@
-import {bookAt, bookPrefix, chapterPage, cleanStored, readChapter, validRange} from './chapters.js';
+import {bookAt, bookPrefix, chapterPage, chapterText, cleanStored, readChapter, validRange} from './chapters.js';
 
 // Each book owns one reader tab and one progress record across all windows.
 const chapterPause = 5000;
@@ -7,17 +7,24 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const active = new Map();
 const nextVisit = new Map();
 
+// Pause in short steps so Stop takes effect within a second.
+async function wait(job, until) {
+  checkRunning(job);
+  for (let left = until - Date.now(); left > 0; left = until - Date.now()) {
+    await delay(Math.min(left, 500));
+    checkRunning(job);
+  }
+}
+
+const rest = job => wait(job, Date.now() + chapterPause);
+
 // Reserve navigation slots across all tabs sharing a site. No parallel
 // bursts when several books finish reading at the same time.
 async function pace(job) {
   checkRunning(job);
-  const now = Date.now();
-  const at = Math.max(now, nextVisit.get(job.storage) || 0);
+  const at = Math.max(Date.now(), nextVisit.get(job.storage) || 0);
   nextVisit.set(job.storage, at + chapterPause);
-  for (let left = at - now; left > 0; left = at - Date.now()) {
-    await delay(Math.min(left, 1000));
-    checkRunning(job);
-  }
+  await wait(job, at);
 }
 
 // Runs in the selected tab. Only use reader controls for this book.
@@ -95,12 +102,14 @@ function openStart(page, number, previousId) {
 }
 
 function checkRunning(job) {
-  if (job.stopped) throw new Error('Stopped. Your kept chapters are available.');
+  if (job.stopped) throw new Error('Stopped.');
 }
 
 async function inject(job, func, ...args) {
   checkRunning(job);
-  const [frame] = await chrome.scripting.executeScript({target: {tabId: job.tabId}, func, args});
+  // Each function checks the page itself. Waiting for Chrome's idle signal
+  // would hold up Stop on a page that never finishes loading.
+  const [frame] = await chrome.scripting.executeScript({target: {tabId: job.tabId}, func, args, injectImmediately: true});
   return frame?.result;
 }
 
@@ -108,24 +117,43 @@ async function report(job, message, running = true) {
   const {origin, slug, first, last, tabId, through} = job;
   const state = {origin, slug, first, last, tabId, through, message, running, storage: job.storage};
   await chrome.storage.session.set({['progress/' + bookPrefix(job)]: state});
-  const text = running ? String(through - first + 1) : through === last ? 'OK' : '!';
-  await chrome.action.setBadgeText({tabId, text}).catch(() => {});
+  await badge(job, running ? String(through - first + 1) : through === last ? 'OK' : '!');
+}
+
+function badge({tabId}, text) {
+  return chrome.action.setBadgeText({tabId, text}).catch(() => {});
+}
+
+// Say what happened and which chapter to open. Chrome's own messages name
+// tab and frame numbers.
+function explain({message}, job) {
+  const next = job.through + 1;
+  if (/^No tab with id/.test(message)) return 'The reading tab was closed. Open chapter ' + next + ' to resume.';
+  if (/showing error page/.test(message)) return 'The page did not load. Check your connection, then open chapter ' + next + ' to resume.';
+  return message;
 }
 
 // Wait for both the route and the translated text to settle. Loading a
 // chapter can briefly show its new heading over the previous chapter's text.
 async function settledChapter(job, expected, previous, bodies, allowIndex = false) {
-  let sample;
+  let sample, repeated;
   for (let attempt = 0; attempt < 30; attempt++) {
     if (attempt) await delay(sampleDelay);
     checkRunning(job);
     const tab = await chrome.tabs.get(job.tabId);
     const page = tab.url && bookAt(tab.url);
-    if (tab.status === 'loading' || page?.path === previous) continue;
+    if (previous && page?.path === previous) continue;
+    // Chrome clears a tab's badge whenever it opens another page.
+    await badge(job, String(job.through - job.first + 1));
+    if (tab.status === 'loading' && !(page?.html && chapterPage(page))) continue;
     if (!page || page.origin !== job.origin || page.slug !== job.slug || (!allowIndex && !chapterPage(page))) {
       throw new Error('The tab left this book. Open its next readable chapter to resume.');
     }
-    const row = await inject(job, readChapter, page, true);
+    // A page can reload while it is being read. Look again once it settles.
+    const row = await inject(job, readChapter, page, true).catch(error => {
+      if (/was removed/.test(error.message)) return null;
+      throw error;
+    });
     if (row?.blocked) throw new Error(row.blocked);
     if (allowIndex && !chapterPage(page)) return {page};
     if (!row || (expected && row.number !== expected)) {
@@ -133,15 +161,18 @@ async function settledChapter(job, expected, previous, bodies, allowIndex = fals
       continue;
     }
     if (row.title === sample?.title && page.path === sample.path && row.body === sample.body) {
-      if (bodies.has(row.body.replace(/\s+/g, ' ').trim())) throw new Error('The site repeated chapter text. Check chapter ' + row.number + '.');
-      return {page, row};
+      if (!bodies.has(chapterText(row))) return {page, row};
+      repeated = row.number;
     }
     sample = {path: page.path, title: row.title, body: row.body};
   }
+  if (repeated) throw new Error('The site repeated chapter text. Check chapter ' + repeated + '.');
   throw new Error(expected ? 'Could not confirm chapter ' + expected + '. Open it to resume.' : 'Open a fully loaded, readable chapter first.');
 }
 
-async function findStart(job, target) {
+async function findStart(job, target, bodies) {
+  // Text left over from the page just read is never the next chapter's.
+  const known = (number, row) => new Set([...number === target ? bodies : [], ...row ? [chapterText(row)] : []]);
   let current = await settledChapter(job, null, null, new Set(), true);
   // Reuse the exact ID at the end of an earlier Fictionzone range. If the
   // chapter list is closed, only one Next click is needed to continue.
@@ -158,25 +189,25 @@ async function findStart(job, target) {
     const result = await inject(job, openStart, page, target, previousId || null);
     previousId = null;
     if (result === 'changed') throw new Error('The tab changed. Reopen this book to resume.');
-    if (result === 'chapter') return settledChapter(job, target, page.path, new Set());
+    if (result === 'chapter') return settledChapter(job, target, page.path, known(target, row));
     if (result === 'previous') {
-      current = await settledChapter(job, target - 1, page.path, new Set());
+      current = await settledChapter(job, target - 1, page.path, known(target - 1, row));
       continue;
     }
     if (result === 'index') {
       current = await settledChapter(job, null, page.path, new Set(), true);
       if (chapterPage(current.page)) throw new Error('Could not open the chapter list.');
-      await delay(chapterPause);
+      await rest(job);
       continue;
     }
     // An Omniportal reader may show only its neighbours. Walk in the
     // required direction without storing any chapter outside the range.
     const step = Math.sign(target - row?.number);
     if (row && page.portal) {
-      await delay(chapterPause);
+      await rest(job);
       await pace(job);
       if (await inject(job, followChapter, page, step)) {
-        current = await settledChapter(job, row.number + step, page.path, new Set());
+        current = await settledChapter(job, row.number + step, page.path, known(row.number + step, row));
         continue;
       }
     }
@@ -189,24 +220,27 @@ async function collectRange(job) {
   const prefix = bookPrefix(job);
   const keys = Array.from({length: job.last - job.first + 1}, (_, i) => prefix + (job.first + i));
   const saved = await chrome.storage.local.get(keys);
-  const ids = new Map(), bodies = new Set();
-  for (const chapter of Object.values(saved)) if (chapter.chapterId) ids.set(chapter.chapterId, chapter.number);
-  const remember = row => {
-    const body = row.body.replace(/\s+/g, ' ').trim();
-    if (bodies.has(body)) throw new Error('Repeated text at chapter ' + row.number + '. Check the saved pages.');
-    bodies.add(body);
-    if (row.chapterId) ids.set(row.chapterId, row.number);
+  const ids = new Map(), bodies = new Set(), kept = new Set();
+  for (let n = job.first; n <= job.last; n++) {
+    const row = saved[prefix + n];
+    if (!row) continue;
+    if (row.chapterId) ids.set(row.chapterId, n);
+    // Read a chapter again if it was saved with another chapter's text.
+    const text = chapterText(cleanStored(row));
+    if (bodies.has(text)) continue;
+    bodies.add(text);
+    kept.add(n);
+  }
+  const missingFrom = n => {
+    while (kept.has(n)) n++;
+    return n;
   };
   await chrome.storage.local.set({['range/' + prefix]: {first: job.first, last: job.last}});
+  let target = missingFrom(job.first);
+  job.through = target - 1;
+  if (target > job.last) return;
   await report(job, 'Checking the current chapter…');
-  let start = job.first;
-  while (start <= job.last && saved[prefix + start]) {
-    remember(cleanStored(saved[prefix + start]));
-    job.through = start;
-    start++;
-  }
-  if (start > job.last) return;
-  let currentPage = await findStart(job, start);
+  let currentPage = await findStart(job, target, bodies);
   while (true) {
     const {page, row} = currentPage;
     const key = prefix + row.number;
@@ -214,14 +248,21 @@ async function collectRange(job) {
         (ids.has(row.chapterId) && ids.get(row.chapterId) !== row.number)) {
       throw new Error('Conflicting chapter IDs at chapter ' + row.number + '. Check the book.');
     }
-    remember(row);
+    if (bodies.has(chapterText(row))) throw new Error('Repeated text at chapter ' + row.number + '. Check the saved pages.');
+    bodies.add(chapterText(row));
+    if (row.chapterId) ids.set(row.chapterId, row.number);
     checkRunning(job);
     await chrome.storage.local.set({[key]: row});
-    job.through = row.number;
-    if (row.number === job.last) return;
-    const expected = row.number + 1;
-    await report(job, 'Kept through chapter ' + row.number + '. Next is ' + expected + '.');
-    await delay(chapterPause);
+    target = missingFrom(row.number + 1);
+    job.through = target - 1;
+    if (target > job.last) return;
+    await report(job, 'Next: chapter ' + target);
+    await rest(job);
+    // Skip chapters which are already on this device.
+    if (target > row.number + 1) {
+      currentPage = await findStart(job, target, bodies);
+      continue;
+    }
     await pace(job);
     const current = await inject(job, readChapter, page, true);
     if (current?.blocked) throw new Error(current.blocked);
@@ -229,9 +270,10 @@ async function collectRange(job) {
       throw new Error('The chapter changed while reading. Check it and resume.');
     }
     if (!await inject(job, followChapter, page)) {
-      throw new Error('No usable Next button. Open chapter ' + expected + ' to resume.');
+      throw new Error('No usable Next button for chapter ' + target + '. The book may end here or skip a number. Open chapter ' +
+        target + ' to resume, or set Last to ' + row.number + '.');
     }
-    currentPage = await settledChapter(job, expected, page.path, bodies);
+    currentPage = await settledChapter(job, target, page.path, bodies);
   }
 }
 
@@ -248,6 +290,11 @@ chrome.runtime.onMessage.addListener((request, sender, reply) => {
   if (request.action === 'stop') {
     const job = active.get(key);
     if (job) job.stopped = true;
+    reply({ok: true});
+    return;
+  }
+  // Waking the worker is enough. It marks interrupted collections on startup.
+  if (request.action === 'wake') {
     reply({ok: true});
     return;
   }
@@ -269,7 +316,7 @@ chrome.runtime.onMessage.addListener((request, sender, reply) => {
   active.set(key, job);
   reply({ok: true});
   collectRange(job)
-    .then(() => 'Complete. Click Save TXT for one file.', error => 'Paused. ' + error.message)
+    .then(() => 'Complete.', error => job.stopped ? 'Stopped.' : 'Paused. ' + explain(error, job))
     .then(message => {
       active.delete(key);
       return report(job, message, false);

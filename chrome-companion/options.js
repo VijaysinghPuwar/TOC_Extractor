@@ -10,7 +10,7 @@ export async function setupOptions(book, selected) {
   let rows = [], timer;
 
   function summary() {
-    const labels = [options.storyOnly ? 'Story only' : 'With titles'];
+    const labels = options.storyOnly ? ['Story only'] : [];
     if (options.askWhere) labels.push('Save As');
     if (rules.text) labels.push('Cleanup on');
     el('summary').textContent = labels.join(' · ');
@@ -26,11 +26,10 @@ export async function setupOptions(book, selected) {
     try {
       const {removed, example} = prepareExport(rows, draft(), el('storyOnly').checked);
       result.dataset.error = 'false';
-      result.textContent = rows.length
-        ? removed + ' matches in ' + rows.length + ' kept chapters.'
-        : 'Keep chapters to preview matches.';
+      result.textContent = !rows.length || !draft().text ? ''
+        : removed + (removed === 1 ? ' match in ' : ' matches in ') + rows.length + (rows.length === 1 ? ' chapter' : ' chapters');
       if (example) {
-        result.textContent += '\nBefore   ' + example.before + '\nAfter   ' + (example.after || '(line removed)');
+        result.textContent += '\nBefore: ' + example.before + '\nAfter: ' + (example.after || '(line removed)');
       }
       return true;
     } catch (error) {
@@ -99,7 +98,6 @@ export async function setupOptions(book, selected) {
       rules = cleanup;
       summary();
       close();
-      el('status').textContent = 'TXT options saved.';
     } catch (error) {
       el('preview').dataset.error = 'true';
       el('preview').textContent = error.message;

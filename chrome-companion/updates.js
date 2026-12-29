@@ -38,24 +38,24 @@ export async function latestVersion() {
 export async function setupUpdates() {
   const el = id => document.getElementById(id);
   const installed = chrome.runtime.getManifest().version;
-  let label = 'v' + installed + ' · Updates';
+  let label = 'Updates';
   el('updates').onclick = () => {
     const open = el('updatePanel').hidden;
     el('reader').hidden = open;
     el('updatePanel').hidden = !open;
-    el('updates').textContent = open ? 'Back to chapters' : label;
+    el('updates').textContent = open ? 'Back' : label;
   };
   const {dailyCheck, lastCheck, availableVersion} = await chrome.storage.local.get(
     ['dailyCheck', 'lastCheck', 'availableVersion']);
-  el('installed').textContent = 'Installed version ' + installed;
+  el('installed').textContent = 'Version ' + installed;
   el('daily').checked = !!dailyCheck;
   el('daily').onchange = () => chrome.storage.local.set({dailyCheck: el('daily').checked});
   el('releases').href = releases + '/latest';
   function display(version, checked = false) {
     const found = newer(version, installed);
-    label = found ? 'Update available' : 'v' + installed + ' · Updates';
+    label = found ? 'Update available' : 'Updates';
     if (el('updatePanel').hidden) el('updates').textContent = label;
-    el('downloadUpdate').hidden = !found;
+    el('downloadUpdate').hidden = el('install').hidden = !found;
     el('downloadUpdate').removeAttribute('href');
     if (found) {
       el('downloadUpdate').href = zipUrl(version);

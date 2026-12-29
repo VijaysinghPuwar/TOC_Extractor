@@ -85,7 +85,7 @@ def check_options(panel, other, original):
     }""")
     panel.locator("#apply").click()
     panel.locator("#txt").click()
-    panel.get_by_text("TXT download started.").wait_for()
+    panel.get_by_text("Download started.").wait_for()
     assert panel.evaluate("window.saved") == {
         "filename": "sample-0-1-50.txt",
         "saveAs": True,
@@ -146,10 +146,12 @@ def check_versions(panel):
     }""")
     panel.locator("#check").click()
     panel.get_by_text("You have the latest version.").wait_for()
+    assert panel.locator("#install").is_hidden()
     panel.evaluate("window.mockVersion = '42.0.0'")
     panel.locator("#check").click()
     link = panel.locator("#downloadUpdate")
     link.wait_for()
+    panel.locator("#install").wait_for()
     assert link.get_attribute("href") == (
         f"https://github.com/{REPO}/releases/download/v42.0.0/TOC-Extractor-42.0.0-chrome-companion.zip"
     )
@@ -258,12 +260,12 @@ def run():
         assert "already collecting" in reply["error"]
         check_updates(panels[1])
         panels[0].locator("#stop").click()
-        panels[0].get_by_text(re.compile("^Paused. Stopped")).wait_for()
+        panels[0].get_by_text("Stopped.", exact=True).wait_for()
         assert panels[1].locator("#stop").is_visible()
         panels[0].locator("#run").click()
         panels[-1].reload()
         for panel in panels:
-            panel.get_by_text("50 chapters ready to download.").wait_for(timeout=120000)
+            panel.get_by_text("50 chapters ready", exact=True).wait_for(timeout=120000)
         originals = [check_txt(panel, index) for index, panel in enumerate(panels)]
         assert all(order == list(range(1, 51)) for order in visits), visits
         print(f"{BOOKS} windows x 50 chapters, no skipped, duplicate, or mixed pages.", flush=True)

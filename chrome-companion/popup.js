@@ -18,10 +18,13 @@ let customRange = false;
 let progress;
 const priorAccess = book && await chrome.permissions.contains({origins: [book.origin + '/*']});
 
+function keptRange() {
+  return [Math.min(...chapters.keys()), Math.max(...chapters.keys())];
+}
+
 function useKeptRange() {
   customRange = false;
-  el('first').value = chapters.size ? Math.min(...chapters.keys()) : book.number || 1;
-  el('last').value = chapters.size ? Math.max(...chapters.keys()) : '';
+  [el('first').value, el('last').value] = chapters.size ? keptRange() : [book.number || 1, ''];
 }
 
 function refresh() {
@@ -31,27 +34,33 @@ function refresh() {
   // entire selection once it stops, rather than comparing the book per page.
   const {rows, error} = running ? {rows: [], error: 'Collecting'} : selectRange(chapters, first, last);
   const locked = busy || running;
-  const readable = !book.manual && validRange(first, last);
+  const valid = validRange(first, last);
+  const readable = !book.manual && valid;
   el('controls').hidden = !!book.manual;
+  el('range').hidden = !!book.manual && !chapters.size;
   el('run').hidden = !!running;
   el('stop').hidden = !running;
   el('run').disabled = busy || !readable || !error;
   el('run').textContent = readable ? 'Collect range ' + first + '–' + last : 'Collect range';
-  el('progress').textContent = progress?.message || '';
-  el('count').textContent = chapters.size + ' kept on this device';
+  // A complete range needs no message about how the last run ended.
+  el('progress').textContent = error && progress?.message || '';
+  el('kept').hidden = !chapters.size;
+  el('count').textContent = chapters.size + ' kept';
   el('missing').dataset.ready = String(!error);
   el('missing').textContent = running ? (progress.through - first + 1) + ' of ' + (last - first + 1) + ' chapters'
-    : !chapters.size && !readable ? (book.manual ? 'Keep a chapter to enable Save TXT.' : 'Enter the first and last chapter numbers.')
-    : error || (first === last ? 'Chapter ' + first + ' ready to download.' : rows.length + ' chapters ready to download.');
-  el('auto').hidden = !customRange || !chapters.size;
-  el('auto').disabled = locked;
+    : !valid && Number.isNaN(last) ? ''
+    : error || (first === last ? 'Chapter ' + first + ' ready' : rows.length + ' chapters ready');
+  el('result').hidden = !el('missing').textContent;
+  const [lowest, highest] = keptRange();
+  el('auto').hidden = locked || !customRange || !chapters.size || (first === lowest && last === highest);
   el('first').disabled = el('last').disabled = locked || (!!book.manual && !chapters.size);
   const bar = document.querySelector('progress');
+  bar.hidden = !valid;
   bar.max = Math.max(1, last - first + 1) || 1;
   bar.value = running ? progress.through - first + 1 : rows.length;
   el('single').disabled = locked || !onChapter;
   el('batch').disabled = locked;
-  el('forget').disabled = locked || !chapters.size;
+  el('forget').disabled = locked;
   el('txt').disabled = locked || !!error;
   el('options').disabled = !!locked;
   el('updates').disabled = busy;
@@ -72,11 +81,18 @@ function showProgress(state) {
 async function rangeAction(action) {
   const {first, last} = refresh();
   el('status').textContent = '';
+  // The worker's first report shows Stop. Ignore a second click until then.
+  if (action === 'start') el('run').disabled = true;
   try {
     const reply = await chrome.runtime.sendMessage({action, tabId: active.id, address: book.origin + book.path, first, last});
-    if (reply.error) el('status').textContent = reply.error;
-    else if (action === 'stop') el('progress').textContent = 'Stopping…';
+    if (reply.error) {
+      refresh();
+      el('status').textContent = reply.error;
+    } else if (action === 'stop' && progress?.running) {
+      el('progress').textContent = 'Stopping…';
+    }
   } catch {
+    refresh();
     el('status').textContent = 'Reload Open Chapters in chrome://extensions, then reopen this popup.';
   }
 }
@@ -85,7 +101,7 @@ async function collect(batch) {
   busy = true;
   progress = null;
   refresh();
-  el('status').textContent = 'Checking loaded chapters…';
+  el('status').textContent = 'Checking…';
   let kept = 0, skipped = 0, unchanged = 0, current;
   let releasePermission;
   try {
@@ -132,11 +148,11 @@ async function collect(batch) {
       await chrome.storage.local.set({[prefix + number]: data});
       chapters.set(number, data);
       kept++;
-      el('status').textContent = 'Kept ' + kept + '. Keep this panel open until the check finishes.';
+      el('status').textContent = kept + ' kept. Leave this open until the check finishes.';
     }
     if (!batch) {
       el('status').textContent = current
-        ? 'Chapter ' + current + (unchanged ? ' was already kept.' : ' kept on this device.')
+        ? 'Chapter ' + current + (unchanged ? ' was already kept.' : ' kept.')
         : book.selectable ? 'Select the full chapter text on the page and click Keep this chapter again.'
         : 'Could not read this chapter. Wait until the full text is visible and try again.';
     } else {
@@ -162,6 +178,7 @@ async function save() {
   const {storyOnly, askWhere, rules} = getOptions();
   busy = true;
   refresh();
+  el('status').textContent = '';
   let url;
   try {
     const {chapters: output} = prepareExport(rows, rules, storyOnly);
@@ -178,7 +195,7 @@ async function save() {
       file.download = filename;
       file.click();
     }
-    el('status').textContent = askWhere ? 'TXT download started.' : 'Check Chrome Downloads for ' + filename;
+    el('status').textContent = 'Download started.';
   } catch (error) {
     el('status').textContent = /cancel/i.test(error.message) ? 'Save canceled. Your chapters are still here.' : error.message;
   } finally {
@@ -194,22 +211,16 @@ if (!book) {
 } else {
   el('book').textContent = book.portal ? 'Fictionzone · ' + book.slug : book.slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   el('book').title = el('book').textContent;
-  el('source').textContent = book.chapterId ? 'One chapter or a range in this tab'
-    : book.number ? 'Current tab · Chapter ' + book.number : 'Book page';
-  if (book.manual) {
-    el('help').textContent = 'NovelPing supports open chapters only. Open the chapters in this window, then click Collect open tabs.';
-  } else {
-    if (!book.portal) {
-      chrome.tabs.onUpdated.addListener((id, change) => {
-        if (id !== active.id || !change.url) return;
-        const page = bookAt(change.url);
-        el('source').textContent = page?.origin === book.origin && page.slug === book.slug && page.number
-          ? 'Current tab · Chapter ' + page.number : 'Reopen the extension on a chapter page.';
-      });
-    }
-    el('help').textContent = 'Choose First and Last from anywhere in this book. Click Collect range and leave this tab open.';
-    el('last').placeholder = 'e.g. 50';
-  }
+  el('help').hidden = !book.manual;
+  // Fictionzone's address does not include the chapter's number.
+  const showChapter = page => {
+    el('source').textContent = page?.origin === book.origin && page.slug === book.slug && page.number
+      ? 'On chapter ' + page.number : '';
+  };
+  showChapter(book);
+  chrome.tabs.onUpdated.addListener((id, change) => {
+    if (id === active.id && change.url) showChapter(bookAt(change.url));
+  });
   // Subscribe before reading the keys so the last chapter cannot arrive
   // between taking the snapshot and opening the popup.
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -267,6 +278,9 @@ if (!book) {
   const state = (await chrome.storage.session.get(progressKey))[progressKey];
   if (state?.running || (state && customRange && state.first === Number(el('first').value) && state.last === Number(el('last').value))) {
     showProgress(state);
+    // Chrome can end the worker, for example while the computer sleeps. A
+    // message starts it again and corrects a collection shown as running.
+    if (state.running) chrome.runtime.sendMessage({action: 'wake'}).catch(() => {});
   }
   el('run').onclick = () => rangeAction('start');
   el('stop').onclick = () => rangeAction('stop');
@@ -278,7 +292,9 @@ if (!book) {
       .sort((a, b) => a.number - b.number);
   });
   el('txt').onclick = save;
-  el('forget').onclick = async () => {
+  el('forget').onclick = async event => {
+    // A double-click is one decision. Clearing needs a second one.
+    if (event.detail > 1) return;
     if (el('forget').textContent !== 'Confirm clear') {
       el('forget').textContent = 'Confirm clear';
       setTimeout(() => { el('forget').textContent = 'Clear book'; }, 4000);
@@ -290,7 +306,7 @@ if (!book) {
     progress = null;
     useKeptRange();
     el('forget').textContent = 'Clear book';
-    el('status').textContent = 'Local chapters cleared. Downloaded files are unchanged.';
+    el('status').textContent = 'Book cleared.';
     refresh();
   };
   refresh();

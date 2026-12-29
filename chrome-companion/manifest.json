@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "TOC Extractor · Open Chapters",
-  "version": "2.6.16",
+  "version": "2.6.17",
+  "minimum_chrome_version": "120",
   "description": "Save chapters in one TXT on FanMTL, MTL-Novel, FreeWebNovel, Fictionzone and GrisiaNovel, or collect open NovelPing tabs.",
   "icons": {
     "16": "icons/16.png",
