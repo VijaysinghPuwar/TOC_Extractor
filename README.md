@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  Save any chapters of a web novel as one clean TXT or PDF, on Mac or Windows.
+  Save a chapter range as one TXT in Chrome, or as TXT and PDF on Mac and Windows.
 </p>
 
 <p align="center">
@@ -23,11 +23,44 @@
 
 ---
 
-## What is this?
+## Save chapters in Chrome
 
-Web novels are often hundreds or thousands of chapters long, one page per
-chapter, with ads and menus around every one. TOC Extractor is a desktop app
-that saves just the story, in reading order, so you can read it offline.
+[Download Open Chapters for Chrome (ZIP)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip)
+and unzip it into a folder you plan to keep. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`. Pin **TOC Extractor · Open Chapters** in the Extensions menu.
+
+**Already installed?** Finish the current download, replace the files in the same folder and click **Reload** on the extension card. Removing the extension clears chapters stored in Chrome.
+
+### Save chapters 51 to 100 while reading chapter 21
+
+1. Stay on chapter 21 of the same book. Click the TOC Extractor icon.
+2. Set **First** to **51** and **Last** to **100**, then click **Collect range**.
+3. Leave the reading tab open. You can close the popup while it works.
+4. When **50 chapters ready to download** appears, click **Save TXT**. The file contains only chapters 51 through 100, in order.
+
+| Choose the range on chapter 21 | Download the 50 chapters |
+| --- | --- |
+| <img src="docs/images/start-at-21.png" width="340" alt="Chapter 21 open with 51 and 100 entered in the Chrome popup"> | <img src="docs/images/saved-51-100.png" width="340" alt="The range is complete and Save TXT is available"> |
+
+**Save TXT** works without the desktop app. To make a PDF, choose **Save for desktop** and open the downloaded `.tocbook` with **Import from Chrome** in the desktop app.
+
+### Which sites work in Chrome?
+
+| Site | How to collect | Verified in 2.6.15 |
+| --- | --- | --- |
+| FanMTL | Collect range | Live exports of 1 to 50 and 51 to 100, with 100 distinct chapters. |
+| MTL-Novel | Collect range | Live exports of both ranges. Chapter 21 was open when the second run began. |
+| Fictionzone Omniportal `fq` | Collect range | A live 50-chapter TXT checked for order and duplicates. Starting at chapter 40 was tested locally. |
+| FreeWebNovel | Collect range | Live progress through chapter 8. Full 50-chapter exports verified on simulated pages. |
+| GrisiaNovel | Collect range, experimental | Public chapter links checked. Chapter text tested on simulated pages. |
+| NovelPing | Keep this chapter or Collect open tabs | Manually opened chapters only. Tested on simulated pages. |
+
+If a site asks you to sign in or verify access, collection pauses. After the chapter is readable, choose the same range again to resume. **Keep this chapter** saves just the current page. **Collect open tabs** checks the chapters of this book that are already open in the same window.
+
+[Chrome setup and troubleshooting](docs/open-chapters.md) · [Test results and limitations](docs/2.6.15-tests.md)
+
+## Save chapters with the desktop app
+
+[Download the Mac or Windows app](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/latest) or see [installation instructions](#download). Use the desktop scanner to find chapters from a book's main page.
 
 <p align="center">
   <picture>
@@ -41,14 +74,7 @@ that saves just the story, in reading order, so you can read it offline.
 3. **Choose** the chapters you want, for example 350 to 400.
 4. **Save** them as one TXT, one PDF, or both.
 
-There is nothing to set up per site. The scan works out each site's layout
-by itself.
-
-And while one book saves, you can start the next: run as many at once as you
-like, each with its own progress bar. There are options for audiobooks, a
-detailed log of everything the app does, and when a site asks the app to
-prove it is a person, the app takes that as a sign to slow down and reads
-that site gently from then on.
+Each book has its own progress bar. You can start another book while the first saves. Only save material you have permission to keep.
 
 <p align="center">
   <img src="docs/images/app-saved.png" alt="The app after saving chapters 12 to 20 of a book" width="820">
@@ -82,23 +108,6 @@ Get the latest version from the
 | Mac with Apple silicon (M1 or newer) | `TOC-Extractor-...-macos-arm64.dmg` |
 | Mac with Intel | `TOC-Extractor-...-macos-x64.dmg` |
 | Windows 10 or 11 | `TOC-Extractor-...-windows-x64-setup.exe` |
-
-### Chrome extension
-
-[Download Open Chapters for Chrome (ZIP)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip)
-to save one TXT in your regular Chrome tab. The desktop app is optional for TXT.
-
-| Site | Chrome extension |
-|---|---|
-| FanMTL, MTL-Novel, FreeWebNovel and Fictionzone Omniportal `fq` | Collect a range in the current tab or save open chapters. |
-| GrisiaNovel | Range support is experimental. Tested with simulated chapters. |
-| NovelPing | Save the current chapter or collect already open tabs. Automatic navigation is disabled. |
-
-1. Unzip the file. In `chrome://extensions`, turn on **Developer mode** and click **Load unpacked**. Select the folder containing `manifest.json`.
-2. Open any readable chapter of the book. Click **TOC Extractor · Open Chapters**. For chapters 51 to 100, set **First** to **51** and **Last** to **100**.
-3. Click **Collect range** on a range-enabled site. Keep the reading tab open. Once all 50 chapters are ready, click **Save TXT**.
-
-[See screenshots, update instructions and how to resume a range](docs/open-chapters.md).
 
 ### Desktop installation
 
