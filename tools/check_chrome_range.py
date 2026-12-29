@@ -214,9 +214,19 @@ def run(out: Path, site: str, *, full_delay: bool = False) -> None:
         print("Popup closed, stopped at verification, 3 kept, no retries.", flush=True)
         obstacles.clear()
         reader.reload()
+        # A Playwright polling round trip can take longer than the compressed
+        # test pause. Click Stop in the popup as soon as it renders chapter 4.
+        popup.locator("#progress").evaluate(
+            """progress => {
+                const observer = new MutationObserver(() => {
+                    if (!progress.textContent.startsWith("Kept through chapter 4.")) return;
+                    observer.disconnect();
+                    document.getElementById("stop").click();
+                });
+                observer.observe(progress, {childList: true});
+            }"""
+        )
         popup.locator("#run").click()
-        popup.get_by_text(re.compile("Kept through chapter 4")).wait_for()
-        popup.locator("#stop").click()
         popup.get_by_text(re.compile("Paused.*Stopped")).wait_for()
         assert visited[-1] == 4
         popup.locator("#run").click()
