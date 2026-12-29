@@ -63,8 +63,6 @@ def run(out: Path, site: str) -> None:
                 n = pages[url]
                 body = f"Field note {n}. " + "We walked through the field at dawn. " * 12
                 heading, content = "chapter", "txt"
-                if manual:
-                    heading, content = "chapter-title", "chapter-content"
                 if portal:
                     heading, content = (
                         ("chapter-article-title", "chapter-content-refresh__body")
@@ -77,6 +75,11 @@ def run(out: Path, site: str) -> None:
                     f'<div class="{content}"><p>{body}</p>'
                     "<button>Share</button><p hidden>Secret</p></div>"
                 )
+                if manual:  # The site's own layout.
+                    html = html.replace('<span class="chapter">', "<h2>")
+                    html = html.replace("</span>", "</h2>").replace(
+                        'class="txt"', 'id="chr-content"'
+                    )
                 if n == 51:
                     html = "<title>Just a moment...</title><body>Verify you are human</body>"
                 if n == 52:
@@ -111,6 +114,8 @@ def run(out: Path, site: str) -> None:
         popup.goto(url)
         popup.locator("#single").wait_for()
         assert popup.locator("#controls").is_hidden() == manual
+        assert popup.locator("#help").is_visible() == manual
+        assert popup.locator("#file").is_hidden() == manual
         assert popup.locator("#txt").is_disabled()
         popup.locator("#single").click()
         popup.get_by_text("Chapter 1 ready", exact=True).wait_for()
@@ -204,7 +209,7 @@ def run(out: Path, site: str) -> None:
         if manual:
             # A reader layout without a recognized story container requires
             # an explicit text selection. No tab is opened by the extension.
-            final.locator(".chapter-content").evaluate("node => node.removeAttribute('class')")
+            final.locator("#chr-content").evaluate("node => node.removeAttribute('id')")
             popup.locator("#single").click()
             popup.get_by_text(re.compile("Select the full chapter text")).wait_for()
             assert popup.locator("#txt").is_disabled()

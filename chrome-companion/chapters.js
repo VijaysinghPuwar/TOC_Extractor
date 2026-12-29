@@ -120,8 +120,7 @@ const sites = {
   },
   'novelping.com': {
     site: 'novelping', storage: 'novelping', selectable: true, manual: true,
-    content: ['#chapter-content', '.chapter-content', '#chapter-container', '.chapter-body', 'main article'],
-    headings: 'h1, h2, .chapter-title',
+    content: ['#chr-content'], headings: 'h2',
   },
 };
 
