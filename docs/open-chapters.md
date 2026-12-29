@@ -1,27 +1,66 @@
-# Open Chapters for Chrome
+# Open Chapters for Google Chrome
 
-Open Chapters collects text that you can already read on FreeWebNovel. It does not open chapters for you or complete site checks. Use it for material you have permission to save.
+[Download the Chrome extension (ZIP, version 2.6.15)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip)
 
-## Set up once
+Save chapters in one TXT using the Chrome tab where you already read the book. You can use the extension on its own. Only save material you have permission to keep.
 
-1. Download the [Chrome companion ZIP](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.14/TOC-Extractor-2.6.14-chrome-companion.zip) and extract it into its own folder. Keep that folder in place.
-2. Open `chrome://extensions` in regular Google Chrome. Turn on **Developer mode**.
-3. Choose **Load unpacked** and select the extracted folder containing `manifest.json`. If you built from source, select the [chrome-companion folder](../chrome-companion).
-4. Pin **TOC Extractor · Open Chapters** from the Extensions menu.
+## Install or update
 
-## Save a range
+1. Unzip the download into a folder you plan to keep.
+2. Open `chrome://extensions` in Google Chrome. Turn on **Developer mode**.
+3. Click **Load unpacked** and select the folder containing `manifest.json`.
+4. Open Chrome's Extensions menu and pin **TOC Extractor · Open Chapters**.
 
-1. Open the book in regular Chrome. Open the chapter pages you want to keep and wait until you can read them. You can work in small batches.
-2. From a book or chapter tab, click the extension. **Keep this chapter** reads that tab. **Collect open tabs** reads the loaded chapters of the same book in this window. Approve the site permission if prompted. Keep the popup open until it reports how many chapters were added.
-3. Set **First** and **Last**. The initial range is 1 through 50. Open any missing chapters and collect again. You can close tabs after the extension has kept them. A title in the index alone is insufficient.
-4. Choose **Save TXT** for a single text file. To use the desktop reader, cleanup settings or PDF writer, use **Save for desktop** to download a `.tocbook` file.
-5. In TOC Extractor 2.6.14 or later, choose **Import from Chrome** below Scan and select the `.tocbook`. Choose your formats and press **Save**. The app writes files under **Chrome imports** in your output folder.
+**Already installed?** Finish your current range and save your files first. Copy the new files, including the `icons` folder, into the folder you originally loaded. On `chrome://extensions`, click **Reload** on the Open Chapters card. Removing the extension deletes chapters stored in Chrome.
 
-## Limits and privacy
+## Save chapters 1–50 as one TXT
 
-- The companion never navigates, reloads, opens a locked chapter, or requests cookies or history. It skips incomplete, hidden, locked or verification pages it can identify. Check the text against the displayed page if a site changes its layout.
-- Chrome grants access to the current tab when you invoke the extension. Batch collection requests permission for the current FreeWebNovel host. It releases newly granted access after a completed batch. Review permissions in Chrome if the popup was closed early.
-- Chapters remain in the extension's local storage on this device until you select **Clear book** and **Confirm clear**. Export first. Downloaded files remain on disk. For large books, save a range and clear it before collecting more.
-- FreeWebNovel blocked the automated 50-chapter scan. The companion was tested in an isolated Chromium extension profile using a simulated book with pre-granted site permission, then the resulting file was tested in the desktop app. The live FreeWebNovel workflow remains unverified.
+1. Open chapter 1 in your regular Chrome tab. Make sure the chapter text is visible.
+2. Click the TOC Extractor icon. Set **First** to **1** and **Last** to **50**.
+3. Click **Collect range 1–50**. Leave the reading tab open. You can close the popup and reopen it on the same tab to check progress or click **Stop**.
+4. When the popup says **50 chapters ready to download**, click **Save TXT**. Check Chrome Downloads for a file ending in `-1-50.txt`.
 
-[Chrome extension setup](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world) · [Chrome site permissions](https://developer.chrome.com/docs/extensions/reference/api/permissions) · [Cloudflare supported browsers](https://developers.cloudflare.com/cloudflare-challenges/reference/supported-browsers/)
+| Start the range | Save the finished file |
+| --- | --- |
+| <img src="images/collect-range.png" width="350" alt="First 1 and Last 50 with the Collect range button enabled"> | <img src="images/save-txt.png" width="350" alt="50 chapters ready with Save TXT enabled in dark mode"> |
+
+**Keep this chapter** stores only the page in front of you. **Collect open tabs** reads already loaded chapters of the same book in this window. Approve the site permission if prompted and keep the popup open during that check. Choose **Collect range** to follow the site's visible **Next** control in one tab.
+
+## Save 51–100 from another chapter
+
+From chapter 21, 40, 50 or another readable chapter of the same book, set **First** to **51** and **Last** to **100**. Click **Collect range 51–100**. The extension looks for the first missing chapter in that range. You can keep earlier chapters on the device. Only 51–100 go into this file.
+
+On FreeWebNovel, FanMTL and GrisiaNovel the extension opens the numbered chapter address. On MTL-Novel it checks the book's links for the full chapter address. On Fictionzone it looks for a numbered link or the previous saved ID. If neither is available, it can follow the reader's visible Next or Previous controls, which takes longer. It stops if it cannot confirm the destination.
+
+## Supported chapter pages
+
+| Site | Open a chapter with an address like |
+| --- | --- |
+| FanMTL | `www.fanmtl.com/novel/book-name_1.html` |
+| MTL-Novel | `mtl-novel.com/novel/book-name/chapter-1-title/` |
+| FreeWebNovel | `freewebnovel.com/novel/book-name/chapter-1` |
+| Fictionzone Omniportal | `fictionzone.net/omniportal/fq/book-id/chapter-id` |
+| GrisiaNovel (experimental) | `grisianovel.com/novel/book-name/chapters/1` |
+| NovelPing (open tabs only) | `novelping.com/book/book-name/chapter-1-title` |
+
+On Fictionzone, use the chapter number in the heading. The long IDs in the address identify the book and chapter. A book's index page alone cannot supply chapter text.
+
+**NovelPing** excludes book pages from automated scans. Open the readable chapters yourself, then use **Collect open tabs**. You can work in batches, close those tabs once kept and download a single continuous range later. **Collect range** is unavailable for NovelPing.
+
+GrisiaNovel and NovelPing were checked against public links and simulated chapter pages. Their live chapter layouts remain unverified. If the extension cannot find a text area, select the full chapter text in the tab and click **Keep this chapter**.
+
+## If collection pauses
+
+- **Missing 2–50** for a 1–50 range means only chapter 1 is stored. Leave **First** at 1 and **Last** at 50, then click **Collect range**.
+- **Save TXT is disabled** while the range is running or incomplete. For a partial file, stop the range and set **Last** to the last consecutive chapter kept. **Use kept range** selects the lowest and highest saved numbers. Any gaps still need to be filled.
+- **A site check, rate limit or locked page** pauses collection. Wait until you can read the page normally. Reopen the first missing chapter or the last saved one and click **Collect range** with the same numbers. You can also resume this way after restarting Chrome.
+- **Repeated text or a missing Next button** means the extension could not confirm the next chapter. Check the page and chapter heading before resuming.
+
+## Storage and limits
+
+- One range runs at a time, with up to 1,000 chapters per file. The collector waits for the page to settle, saves each chapter locally and waits five seconds before following **Next**. It cannot complete verification or unlock chapters.
+- **Save for desktop** creates a `.tocbook`. Use **Import from Chrome** in [TOC Extractor 2.6.15](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/tag/v2.6.15) to read it or save a PDF. Desktop imports are limited to 16 MB per file. Use smaller ranges for large imports.
+- The companion uses the selected tab. It does not request your credentials, cookies or browsing history. **Collect open tabs** requests site access and releases newly granted access when the check finishes. Review the permission in Chrome if you close that popup early.
+- Chapters stay in extension storage on this device. The extension requests `unlimitedStorage` for large books. To remove saved chapters, choose **Clear book** and **Confirm clear**. Downloaded files remain on disk.
+
+See Google's guides to [loading an unpacked extension](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world), [active tab access](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and [local storage](https://developer.chrome.com/docs/extensions/reference/api/storage).

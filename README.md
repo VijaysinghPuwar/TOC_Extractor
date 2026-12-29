@@ -10,7 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/VijaysinghPuwar/TOC_Extractor/releases/latest"><strong>Download the app</strong></a>
+  <a href="https://github.com/VijaysinghPuwar/TOC_Extractor/releases/latest"><strong>Download the desktop app</strong></a> ·
+  <a href="https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip"><strong>Download Chrome extension (ZIP)</strong></a> ·
+  <a href="docs/open-chapters.md">Chrome setup</a>
 </p>
 
 <p align="center">
@@ -81,9 +83,24 @@ Get the latest version from the
 | Mac with Intel | `TOC-Extractor-...-macos-x64.dmg` |
 | Windows 10 or 11 | `TOC-Extractor-...-windows-x64-setup.exe` |
 
-Choose the installer for your computer. The optional [Open Chapters
-companion](docs/open-chapters.md) is a separate Chrome extension for
-FreeWebNovel. It collects chapters you already have open in regular Chrome.
+### Chrome extension
+
+[Download Open Chapters for Chrome (ZIP)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip)
+to save one TXT in your regular Chrome tab. The desktop app is optional for TXT.
+
+| Site | Chrome extension |
+|---|---|
+| FanMTL, MTL-Novel, FreeWebNovel and Fictionzone Omniportal `fq` | Collect a range in the current tab or save open chapters. |
+| GrisiaNovel | Range support is experimental. Tested with simulated chapters. |
+| NovelPing | Save the current chapter or collect already open tabs. Automatic navigation is disabled. |
+
+1. Unzip the file. In `chrome://extensions`, turn on **Developer mode** and click **Load unpacked**. Select the folder containing `manifest.json`.
+2. Open any readable chapter of the book. Click **TOC Extractor · Open Chapters**. For chapters 51 to 100, set **First** to **51** and **Last** to **100**.
+3. Click **Collect range** on a range-enabled site. Keep the reading tab open. Once all 50 chapters are ready, click **Save TXT**.
+
+[See screenshots, update instructions and how to resume a range](docs/open-chapters.md).
+
+### Desktop installation
 
 **Mac:** open the `.dmg` and drag **TOC Extractor** onto **Applications**.
 The app is not from the App Store, so the first time macOS may say it cannot
@@ -552,6 +569,12 @@ nothing is overwritten. The log mentions it.
   address check. Closing that needs control the browser does not offer.
 
 ## Version history
+
+**2.6.15** (2026-12-28)
+
+- Open Chapters finds the requested range from another chapter in the same book. You can close the popup, check progress later and resume a stopped range.
+- **Save TXT** combines the selected chapters in order. The extension checks for gaps and repeated text before export.
+- The desktop app imports `.tocbook` files from all six sites for local reading and PDF export.
 
 **2.6.14** (2026-12-28)
 

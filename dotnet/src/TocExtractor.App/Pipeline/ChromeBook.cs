@@ -14,12 +14,18 @@ public sealed partial class ChromeBook : IPageSource
     private readonly Dictionary<string, ChapterPage> pages = new(StringComparer.Ordinal);
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, MaxDepth = 6 };
     private sealed record Bundle(string Format, string Slug, int First, int Last, List<Row?>? Chapters);
-    private sealed record Row(int Number, string Title, string Body);
+    private sealed record Row(int Number, string Title, string Body, string? ChapterId);
 
     public ScanResult Scan { get; }
 
     [GeneratedRegex(@"\A[a-z0-9][-a-z0-9]{0,179}\z", RegexOptions.CultureInvariant)]
     private static partial Regex BookSlug();
+
+    [GeneratedRegex(@"\A[0-9]{1,24}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex PortalBookId();
+
+    [GeneratedRegex(@"\A[a-zA-Z0-9_-]{1,64}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex PortalChapterId();
 
     public static async Task<ChromeBook> LoadAsync(string file, CancellationToken token)
     {
@@ -42,14 +48,25 @@ public sealed partial class ChromeBook : IPageSource
 
     private ChromeBook(Bundle? data)
     {
-        if (data?.Format != "toc-open-1" || string.IsNullOrEmpty(data.Slug) || !BookSlug().IsMatch(data.Slug)
+        var portal = data?.Format == "toc-open-fq-1";
+        if (data is null || string.IsNullOrEmpty(data.Slug)
+            || !(portal ? PortalBookId() : BookSlug()).IsMatch(data.Slug)
             || data.First is < 1 or > 100000 || data.Last < data.First || data.Last > 100000
             || data.Chapters is not { Count: > 0 and <= 1000 } rows || rows.Count != data.Last - data.First + 1)
         {
             throw new SessionException("The Chrome export is incomplete. Export a continuous range of chapters.");
         }
 
-        var book = "https://freewebnovel.com/novel/" + data.Slug;
+        var book = data.Format switch
+        {
+            "toc-open-1" => $"https://freewebnovel.com/novel/{data.Slug}",
+            "toc-open-fq-1" => $"https://fictionzone.net/omniportal/fq/{data.Slug}",
+            "toc-open-fanmtl-1" => $"https://www.fanmtl.com/novel/{data.Slug}.html",
+            "toc-open-mtl-1" => $"https://mtl-novel.com/novel/{data.Slug}/",
+            "toc-open-grisia-1" => $"https://grisianovel.com/novel/{data.Slug}",
+            "toc-open-ping-1" => $"https://novelping.com/book/{data.Slug}",
+            _ => throw new SessionException("Unknown Chrome export format. Check that the desktop app supports this site."),
+        };
         var chapters = new List<ScannedChapter>(rows.Count);
         var bodies = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in rows)
@@ -64,15 +81,32 @@ public sealed partial class ChromeBook : IPageSource
             }
 
             // Used as the chapter's identity in the local checkpoint only.
-            var key = string.Create(CultureInfo.InvariantCulture, $"{book}/chapter-{n}");
+            if (portal && (row.ChapterId is null || !PortalChapterId().IsMatch(row.ChapterId)))
+            {
+                throw new SessionException($"Invalid Fictionzone chapter ID at chapter {n}.");
+            }
+
+            var number = n.ToString(CultureInfo.InvariantCulture);
+            var key = data.Format switch
+            {
+                "toc-open-fq-1" => $"{book}/{row.ChapterId}",
+                "toc-open-fanmtl-1" => $"https://www.fanmtl.com/novel/{data.Slug}_{number}.html",
+                "toc-open-mtl-1" => $"{book}chapter-{number}/",
+                "toc-open-grisia-1" => $"{book}/chapters/{number}",
+                _ => $"{book}/chapter-{number}",
+            };
+            if (!this.pages.TryAdd(key, new ChapterPage(key, key, row.Title, row.Body)))
+            {
+                throw new SessionException($"Repeated chapter ID at chapter {n}.");
+            }
+
             chapters.Add(new ScannedChapter(n, row.Title, key));
-            this.pages.Add(key, new ChapterPage(key, key, row.Title, row.Body));
         }
 
         this.Scan = new ScanResult
         {
             NovelUrl = book,
-            BookTitle = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(data.Slug.Replace('-', ' ')),
+            BookTitle = portal ? $"Fictionzone {data.Slug}" : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(data.Slug.Replace('-', ' ')),
             Chapters = chapters,
             Layout = new ChapterLayout("h1", "article", null, null),
             Notes = ["Local Chrome export. Only chapters in the file are available."],
@@ -113,7 +147,7 @@ public sealed partial class ChromeBook : IPageSource
         // The page source can only look up exact in-memory keys. Avoid DNS
         // and network pacing when the computer is offline.
         return RangePipeline.RunAsync(request, this, new UrlGuard(allowPrivateHosts: true),
-            RobotsPolicy.Missing("https://freewebnovel.com"), new RateLimiter(TimeSpan.Zero), observer,
+            RobotsPolicy.Missing(new Uri(this.Scan.NovelUrl).GetLeftPart(UriPartial.Authority)), new RateLimiter(TimeSpan.Zero), observer,
             new ChromiumPdfWriter(DesktopBrowser.Current.Channel), cancellationToken: token);
     }
 
