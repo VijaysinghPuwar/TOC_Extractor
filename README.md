@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/VijaysinghPuwar/TOC_Extractor/releases/latest"><strong>Download the desktop app</strong></a> ·
   <a href="https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip"><strong>Download Chrome extension (ZIP)</strong></a> ·
-  <a href="docs/open-chapters.md">Chrome setup</a>
+  <a href="#install-the-chrome-extension">Chrome setup</a> ·
+  <a href="https://github.com/VijaysinghPuwar/TOC_Extractor/releases/latest"><strong>Download the desktop app</strong></a>
 </p>
 
 <p align="center">
@@ -25,8 +25,13 @@
 
 ## Save chapters in Chrome
 
-[Download Open Chapters for Chrome (ZIP)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip)
-and unzip it into a folder you plan to keep. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`. Pin **TOC Extractor · Open Chapters** in the Extensions menu.
+### Install the Chrome extension
+
+1. [**Download Open Chapters v2.6.15 (ZIP)**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip) and unzip it into a folder you plan to keep.
+2. In Google Chrome, enter `chrome://extensions` in the address bar.
+3. Turn on **Developer mode** and click **Load unpacked**.
+4. Select the extracted folder containing `manifest.json`.
+5. Open Chrome's Extensions menu and pin **TOC Extractor · Open Chapters**.
 
 **Already installed?** Finish the current download, replace the files in the same folder and click **Reload** on the extension card. Removing the extension clears chapters stored in Chrome.
 
@@ -103,8 +108,9 @@ repository or by a measured live run.
 Get the latest version from the
 [Releases page](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/latest).
 
-| Your computer | File to download |
+| Platform | File to download |
 |---|---|
+| Google Chrome | [**Download the extension ZIP**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip) · [Installation steps](#install-the-chrome-extension) |
 | Mac with Apple silicon (M1 or newer) | `TOC-Extractor-...-macos-arm64.dmg` |
 | Mac with Intel | `TOC-Extractor-...-macos-x64.dmg` |
 | Windows 10 or 11 | `TOC-Extractor-...-windows-x64-setup.exe` |
