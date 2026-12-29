@@ -97,7 +97,7 @@
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
                   <Button x:Name="ImportChromeButton" Classes="quiet" Content="Import from Chrome"
                           Command="{Binding ImportChromeCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                          ToolTip.Tip="Choose a .tocbook saved by the Open Chapters Chrome companion." />
+                          ToolTip.Tip="Open a .tocbook from an older version of the Chrome extension." />
                 </StackPanel>
 
                 <Border x:Name="ScanCard" Classes="card" IsVisible="{Binding HasScan}">

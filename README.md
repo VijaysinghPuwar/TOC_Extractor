@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip"><strong>Download Chrome extension (ZIP)</strong></a> ·
+  <a href="https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.16/TOC-Extractor-2.6.16-chrome-companion.zip"><strong>Download Chrome extension (ZIP)</strong></a> ·
   <a href="#install-the-chrome-extension">Chrome setup</a> ·
   <a href="https://github.com/VijaysinghPuwar/TOC_Extractor/releases/latest"><strong>Download the desktop app</strong></a>
 </p>
@@ -27,13 +27,13 @@
 
 ### Install the Chrome extension
 
-1. [**Download Open Chapters v2.6.15 (ZIP)**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip) and unzip it into a folder you plan to keep.
+1. [**Download Open Chapters v2.6.16 (ZIP)**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.16/TOC-Extractor-2.6.16-chrome-companion.zip) and unzip it into a folder you plan to keep.
 2. In Google Chrome, enter `chrome://extensions` in the address bar.
 3. Turn on **Developer mode** and click **Load unpacked**.
 4. Select the extracted folder containing `manifest.json`.
 5. Open Chrome's Extensions menu and pin **TOC Extractor · Open Chapters**.
 
-**Already installed?** Finish the current download, replace the files in the same folder and click **Reload** on the extension card. Removing the extension clears chapters stored in Chrome.
+**Already installed?** Leave **Developer mode** on. Finish the current download, replace the files in the same folder and click **Reload** on the extension card. Removing the extension clears chapters stored in Chrome.
 
 ### Save chapters 51 to 100 while reading chapter 21
 
@@ -46,11 +46,23 @@
 | --- | --- |
 | <img src="docs/images/start-at-21.png" width="340" alt="Chapter 21 open with 51 and 100 entered in the Chrome popup"> | <img src="docs/images/saved-51-100.png" width="340" alt="The range is complete and Save TXT is available"> |
 
-**Save TXT** works without the desktop app. To make a PDF, choose **Save for desktop** and open the downloaded `.tocbook` with **Import from Chrome** in the desktop app.
+### Choose what goes into the TXT
+
+Open **TXT options** above **Save TXT**, set your preferences and click **Save options**. Each download contains one UTF-8 `.txt` file.
+
+- **Story text only** leaves out chapter headings and divider lines. The filename still identifies the book and range.
+- **Ask where to save each TXT** opens Chrome's Save As dialog. Allow the optional downloads permission to choose the folder and filename.
+- **Review repeated lines** suggests text that occurs in several chapters. Select a suggestion or type one phrase per line. Check the preview and turn on **Only remove matching whole lines** to keep matching words inside sentences. Rules apply to this site. You can clear them and export again from the original chapters.
+
+You can collect different books in separate tabs or windows. Each book has its own progress and **Stop** button. Books on the same site share a delay between page visits.
+
+### Check for a newer extension
+
+Click **Updates** beside the version number, then **Check for updates**. Daily checks on popup open are optional. If a newer ZIP is available, download it, finish or stop all collections, replace the files in your original folder, and click **Reload extension**. Chrome requires a manual install for [unpacked extensions](https://developer.chrome.com/docs/extensions/how-to/distribute).
 
 ### Which sites work in Chrome?
 
-| Site | How to collect | Verified in 2.6.15 |
+| Site | How to collect | Coverage through 2.6.16 |
 | --- | --- | --- |
 | FanMTL | Collect range | Live exports of 1 to 50 and 51 to 100, with 100 distinct chapters. |
 | MTL-Novel | Collect range | Live exports of both ranges. Chapter 21 was open when the second run began. |
@@ -61,7 +73,7 @@
 
 If a site asks you to sign in or verify access, collection pauses. After the chapter is readable, choose the same range again to resume. **Keep this chapter** saves just the current page. **Collect open tabs** checks the chapters of this book that are already open in the same window.
 
-[Chrome setup and troubleshooting](docs/open-chapters.md) · [Test results and limitations](docs/2.6.15-tests.md)
+[Chrome setup and troubleshooting](docs/open-chapters.md) · [Test results and limitations](docs/2.6.16-tests.md)
 
 ## Save chapters with the desktop app
 
@@ -110,7 +122,7 @@ Get the latest version from the
 
 | Platform | File to download |
 |---|---|
-| Google Chrome | [**Download the extension ZIP**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip) · [Installation steps](#install-the-chrome-extension) |
+| Google Chrome | [**Download the extension ZIP**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.16/TOC-Extractor-2.6.16-chrome-companion.zip) · [Installation steps](#install-the-chrome-extension) |
 | Mac with Apple silicon (M1 or newer) | `TOC-Extractor-...-macos-arm64.dmg` |
 | Mac with Intel | `TOC-Extractor-...-macos-x64.dmg` |
 | Windows 10 or 11 | `TOC-Extractor-...-windows-x64-setup.exe` |
@@ -585,11 +597,16 @@ nothing is overwritten. The log mentions it.
 
 ## Version history
 
+**2.6.16** (2026-12-28)
+
+- Chrome exports a single TXT. Pick a save location, omit chapter headings and preview site-specific cleanup rules.
+- Different books can run in parallel. A new update panel checks GitHub for a newer extension ZIP.
+
 **2.6.15** (2026-12-28)
 
 - Open Chapters finds the requested range from another chapter in the same book. You can close the popup, check progress later and resume a stopped range.
 - **Save TXT** combines the selected chapters in order. The extension checks for gaps and repeated text before export.
-- The desktop app imports `.tocbook` files from all six sites for local reading and PDF export.
+- The desktop app can still import legacy `.tocbook` files created by older versions.
 
 **2.6.14** (2026-12-28)
 
@@ -598,8 +615,7 @@ nothing is overwritten. The log mentions it.
 - Repeated verification page reloads now end the affected wait. An unchanged
   check in another tab can still wait for you.
 - The optional [Open Chapters extension](docs/open-chapters.md) collects
-  readable FreeWebNovel tabs. Choose **Save for desktop** in the extension,
-  then **Import from Chrome** in the desktop app.
+  readable FreeWebNovel tabs.
 - Live Chrome tests exported chapters 1-50 from both FanMTL and MTL-Novel.
   Verification blocked the FreeWebNovel scan. The companion and importer
   passed a separate test with 50 simulated chapters.

@@ -220,3 +220,5 @@ jobs:
         run: .venv/bin/python tools/check_chrome_companion.py "$RUNNER_TEMP/companion-check"
       - name: Check two consecutive 50-chapter ranges, stops and resume on five simulated readers
         run: .venv/bin/python tools/check_chrome_range.py "$RUNNER_TEMP/range-check"
+      - name: Collect six books in parallel and verify TXT settings and update checks
+        run: .venv/bin/python tools/check_chrome_stress.py

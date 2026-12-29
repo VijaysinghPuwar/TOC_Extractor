@@ -1,4 +1,7 @@
 import {bookAt, bookPrefix, chapterPage, cleanStored, readChapter, selectRange, validRange} from './chapters.js';
+import {formatText, prepareExport} from './export.js';
+import {setupOptions} from './options.js';
+import {setupUpdates} from './updates.js';
 
 const el = id => document.getElementById(id);
 const tabs = await chrome.tabs.query({active: true, currentWindow: true});
@@ -9,6 +12,8 @@ let busy = false;
 const prefix = book && bookPrefix(book);
 const onChapter = chapterPage(book);
 const rangeKey = 'range/' + prefix;
+const progressKey = 'progress/' + prefix;
+let getOptions;
 let customRange = false;
 let progress;
 const priorAccess = book && await chrome.permissions.contains({origins: [book.origin + '/*']});
@@ -47,12 +52,14 @@ function refresh() {
   el('single').disabled = locked || !onChapter;
   el('batch').disabled = locked;
   el('forget').disabled = locked || !chapters.size;
-  el('txt').disabled = el('bundle').disabled = locked || !!error;
+  el('txt').disabled = locked || !!error;
+  el('options').disabled = !!locked;
+  el('updates').disabled = busy;
   return {first, last, rows, error};
 }
 
 function showProgress(state) {
-  if (state?.origin !== book.origin || state.slug !== book.slug) return;
+  if (!state || state.storage !== book.storage || state.slug !== book.slug) return;
   progress = state;
   if (state.running) {
     customRange = true;
@@ -149,26 +156,39 @@ async function collect(batch) {
   }
 }
 
-function save(asBook) {
+async function save() {
   const {first, last, rows, error} = refresh();
-  if (error) return;
-  const data = asBook
-    ? JSON.stringify({format: book.format, slug: book.slug, first, last, chapters: rows})
-    : rows.map(row => row.title + '\n\n' + row.body).join('\n\n' + '-'.repeat(40) + '\n\n') + '\n';
-  const file = document.createElement('a');
-  const blob = new Blob([data], {type: asBook ? 'application/octet-stream' : 'text/plain;charset=utf-8'});
-  if (asBook && blob.size > 16 * 1024 * 1024) {
-    el('status').textContent = 'Desktop imports are limited to 16 MB. Choose a shorter range or use Save TXT for the full text.';
-    return;
+  if (error || busy) return;
+  const {storyOnly, askWhere, rules} = getOptions();
+  busy = true;
+  refresh();
+  let url;
+  try {
+    const {chapters: output} = prepareExport(rows, rules, storyOnly);
+    const blob = new Blob([formatText(output, storyOnly)], {type: 'text/plain;charset=utf-8'});
+    url = URL.createObjectURL(blob);
+    const filePrefix = book.portal ? 'fictionzone-fq-' : book.site === 'freewebnovel' ? '' : book.site + '-';
+    const filename = filePrefix + book.slug + '-' + first + '-' + last + '.txt';
+    if (askWhere) {
+      if (!chrome.downloads) throw new Error('Open TXT options and grant downloads access to use Save As.');
+      await chrome.downloads.download({url, filename, saveAs: true});
+    } else {
+      const file = document.createElement('a');
+      file.href = url;
+      file.download = filename;
+      file.click();
+    }
+    el('status').textContent = askWhere ? 'TXT download started.' : 'Check Chrome Downloads for ' + filename;
+  } catch (error) {
+    el('status').textContent = /cancel/i.test(error.message) ? 'Save canceled. Your chapters are still here.' : error.message;
+  } finally {
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 30000);
+    busy = false;
+    refresh();
   }
-  file.href = URL.createObjectURL(blob);
-  const filePrefix = book.portal ? 'fictionzone-fq-' : book.site === 'freewebnovel' ? '' : book.site + '-';
-  file.download = filePrefix + book.slug + '-' + first + '-' + last + (asBook ? '.tocbook' : '.txt');
-  file.click();
-  setTimeout(() => URL.revokeObjectURL(file.href), 30000);
-  el('status').textContent = asBook ? 'Open the downloaded .tocbook with Import from Chrome in TOC Extractor.' : 'Check Chrome Downloads for ' + file.download;
 }
 
+setupUpdates();
 if (!book) {
   el('book').textContent = 'Open a book first';
 } else {
@@ -193,13 +213,28 @@ if (!book) {
   // Subscribe before reading the keys so the last chapter cannot arrive
   // between taking the snapshot and opening the popup.
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'session' && changes.progress) showProgress(changes.progress.newValue);
+    if (area === 'session' && changes[progressKey]) {
+      if (changes[progressKey].newValue) showProgress(changes[progressKey].newValue);
+      else {
+        progress = null;
+        refresh();
+      }
+    }
     if (area !== 'local') return;
+    let changed = false;
     for (const [key, change] of Object.entries(changes)) {
-      if (key.startsWith(prefix) && change.newValue) {
+      if (!key.startsWith(prefix)) continue;
+      changed = true;
+      if (change.newValue) {
         const row = cleanStored(change.newValue);
         chapters.set(row.number, row);
+      } else if (change.oldValue) {
+        chapters.delete(change.oldValue.number);
       }
+    }
+    if (changed && !busy && !progress?.running) {
+      if (!customRange) useKeptRange();
+      refresh();
     }
   });
   // Avoid transferring every saved book into the popup on each click.
@@ -229,7 +264,7 @@ if (!book) {
     refresh();
     await chrome.storage.local.remove(rangeKey);
   };
-  const {progress: state} = await chrome.storage.session.get('progress');
+  const state = (await chrome.storage.session.get(progressKey))[progressKey];
   if (state?.running || (state && customRange && state.first === Number(el('first').value) && state.last === Number(el('last').value))) {
     showProgress(state);
   }
@@ -237,8 +272,12 @@ if (!book) {
   el('stop').onclick = () => rangeAction('stop');
   el('single').onclick = () => collect(false);
   el('batch').onclick = () => collect(true);
-  el('txt').onclick = () => save(false);
-  el('bundle').onclick = () => save(true);
+  getOptions = await setupOptions(book, () => {
+    const first = el('first').valueAsNumber, last = el('last').valueAsNumber;
+    return [...chapters.values()].filter(row => row.number >= first && row.number <= last)
+      .sort((a, b) => a.number - b.number);
+  });
+  el('txt').onclick = save;
   el('forget').onclick = async () => {
     if (el('forget').textContent !== 'Confirm clear') {
       el('forget').textContent = 'Confirm clear';
@@ -246,6 +285,7 @@ if (!book) {
       return;
     }
     await chrome.storage.local.remove([rangeKey, ...[...chapters.keys()].map(n => prefix + n)]);
+    await chrome.storage.session.remove(progressKey);
     chapters.clear();
     progress = null;
     useKeptRange();

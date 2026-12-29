@@ -1,16 +1,19 @@
-[**Download Open Chapters for Chrome (ZIP)**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip) · [Setup guide with screenshots](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.15/docs/open-chapters.md)
+[**Download Open Chapters for Chrome (ZIP)**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.16/TOC-Extractor-2.6.16-chrome-companion.zip) · [Setup guide with screenshots](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.16/docs/open-chapters.md)
 
-## What changed in 2.6.15
+## What changed in 2.6.16
 
-Open Chapters can save a range from **FanMTL, MTL-Novel, FreeWebNovel and Fictionzone Omniportal `fq`** in one TXT. Set First and Last from any readable chapter in the same book. The extension finds the start of your range, follows Next in the same tab and pauses at verification, locked pages and rate limits.
+Open Chapters for Chrome now exports a single **TXT**. Go to **TXT options** above **Save TXT**.
 
-GrisiaNovel has experimental range support. On NovelPing, use **Keep this chapter** or **Collect open tabs** for readable pages you have opened yourself.
+- Choose **Story text only** to leave out chapter numbers, titles and dividers.
+- Enable **Ask where to save each TXT** to choose a folder and filename. Chrome requests the optional downloads permission.
+- Preview repeated lines and remove specific words or phrases per site. You can change the rules and export again without reloading the chapters.
+- Collect different books in separate tabs or windows. Each has its own progress and Stop button. Tabs on one site share a delay.
 
-1. Unzip the extension and open `chrome://extensions`. Enable **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`.
-2. On a range-enabled site, open a chapter and click the TOC Extractor icon. To collect chapters 51 through 100 from chapter 21, set **First** to **51** and **Last** to **100**, then click **Collect range**.
-3. Leave the reading tab open. When all 50 chapters are ready, choose **Save TXT**. For a PDF, use **Save for desktop** and open the file with **Import from Chrome** in the desktop app.
+**First install** — Unzip the download. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`.
 
-Already using the extension? Save any work in progress. Replace the files in your existing folder, including the new icons, then click **Reload** on the extension card. The popup follows Chrome's light or dark theme and updates the current chapter as the tab advances.
+**Updating** — Keep **Developer mode** on. Finish or stop all collections. Replace the files in your original folder and click **Reload** on the extension card. Removing it clears saved books. Starting with this version, **Updates** can check GitHub on demand or daily when you open the popup. Installing the new files still requires a manual copy and reload.
+
+[See the test results and limits](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.16/docs/2.6.16-tests.md)
 
 ## Download
 
@@ -19,23 +22,18 @@ Already using the extension? Save any work in progress. Replace the files in you
 | Mac with Apple silicon (M1 or newer) | `TOC-Extractor-*-macos-arm64.dmg` |
 | Mac with Intel | `TOC-Extractor-*-macos-x64.dmg` |
 | Windows 10 or 11 | `TOC-Extractor-*-windows-x64-setup.exe` |
-| Open Chapters for Google Chrome | [Download the extension ZIP](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip) |
+| Open Chapters for Google Chrome | [Download the extension ZIP](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.16/TOC-Extractor-2.6.16-chrome-companion.zip) |
 
 On Mac, open the DMG and drag TOC Extractor to Applications. The app is not notarized. If macOS blocks the first launch, use System Settings > Privacy & Security > Open Anyway.
 
 On Windows, run the installer. It adds TOC Extractor to the Start menu without requiring administrator access.
 
-## Checks before release
-
-- Live FanMTL and MTL-Novel runs each saved chapters 1 through 50 in the extension and the desktop app. Both desktop PDFs matched the corresponding TXT files after layout normalization.
-- The extension also saved **51 through 100** from chapter 50 on FanMTL and chapter 21 on MTL-Novel. Each book had 100 distinct chapter bodies across both files.
-- A separate live Fictionzone export contained 50 distinct chapters in order. FreeWebNovel was observed collecting chapters in regular Chrome. A complete live FreeWebNovel export was not independently verified.
-- The simulated tests cover all six sites, including two successive 50-chapter exports on the five readers with range support. GrisiaNovel and NovelPing were checked against public links and simulated pages only.
-
-[Read the test record](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.15/docs/2.6.15-tests.md)
-
 <details>
 <summary>Earlier releases</summary>
+
+## What changed in 2.6.15
+
+Open Chapters added range collection from another chapter in the same book. [Read the 2.6.15 test record](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.15/docs/2.6.15-tests.md).
 
 ## What changed in 2.6.14
 

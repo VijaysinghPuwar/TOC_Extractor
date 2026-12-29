@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TOC Extractor · Open Chapters",
-  "version": "2.6.15",
+  "version": "2.6.16",
   "description": "Save chapters in one TXT on FanMTL, MTL-Novel, FreeWebNovel, Fictionzone and GrisiaNovel, or collect open NovelPing tabs.",
   "icons": {
     "16": "icons/16.png",
@@ -10,6 +10,7 @@
     "128": "icons/128.png"
   },
   "permissions": ["activeTab", "scripting", "storage", "unlimitedStorage"],
+  "optional_permissions": ["downloads"],
   "background": {"service_worker": "range.js", "type": "module"},
   "optional_host_permissions": [
     "https://freewebnovel.com/*", "https://www.freewebnovel.com/*", "https://fictionzone.net/*",
