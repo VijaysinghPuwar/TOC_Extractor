@@ -115,6 +115,7 @@ def run(out: Path, site: str) -> None:
         popup.locator("#single").wait_for()
         assert popup.locator("#controls").is_hidden() == manual
         assert popup.locator("#help").is_visible() == manual
+        assert popup.locator("#watch").is_visible() == manual
         assert popup.locator("#file").is_hidden() == manual
         assert popup.locator("#txt").is_disabled()
         popup.locator("#single").click()

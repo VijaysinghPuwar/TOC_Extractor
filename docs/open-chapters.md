@@ -1,6 +1,6 @@
 # Open Chapters for Google Chrome
 
-[Download the Chrome extension (ZIP, version 2.6.18)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.18/TOC-Extractor-2.6.18-chrome-companion.zip)
+[Download the Chrome extension (ZIP, version 2.6.19)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.19/TOC-Extractor-2.6.19-chrome-companion.zip)
 
 Save chapters in one TXT using the Chrome tab where you already read the book. You can use the extension on its own. Only save material you have permission to keep.
 
@@ -61,11 +61,24 @@ On FreeWebNovel, FanMTL and GrisiaNovel the extension opens the numbered chapter
 | FreeWebNovel | `freewebnovel.com/novel/book-name/chapter-1` |
 | Fictionzone Omniportal | `fictionzone.net/omniportal/fq/book-id/chapter-id` |
 | GrisiaNovel (experimental) | `grisianovel.com/novel/book-name/chapters/1` |
-| NovelPing (open tabs only) | `novelping.com/book/book-name/chapter-1-title` |
+| NovelPing (you turn the pages) | `novelping.com/book/book-name/chapter-1-title` |
 
 On Fictionzone, use the chapter number in the heading. The long IDs in the address identify the book and chapter. A book's index page alone cannot supply chapter text.
 
-**NovelPing** excludes book pages from automated scans. Open the readable chapters yourself, then use **Collect open tabs**. You can work in batches, close those tabs once kept and download a single continuous range later. **Collect range** is unavailable for NovelPing.
+## Save NovelPing chapters
+
+NovelPing's `robots.txt` excludes book pages from automated tools, so **Collect range** is unavailable there. You turn the pages and the extension keeps them.
+
+1. Open the first chapter you want. Click the TOC Extractor icon, then **Keep chapters as I read**.
+2. The icon shows **…** while it reads the page and then the chapter number, such as **1**. That chapter is kept.
+3. Click **Next Chapter** on the page. Wait for the new number, usually one or two seconds, before you click again.
+4. After the last chapter, open the popup and click **Save TXT**.
+
+If you move on too quickly, the popup lists the chapter as missing. Open it again in the same tab to fill the gap. An exclamation mark means the page could not be read. Open the popup to see why.
+
+Keeping ends when you click **Stop keeping chapters**, leave NovelPing or close the tab. Your chapters stay. **Collect open tabs** still works for chapters you already have open.
+
+## If a chapter cannot be read
 
 The GrisiaNovel and NovelPing readers were checked on live chapters. If the extension cannot find a text area, select the full chapter text in the tab and click **Keep this chapter**.
 

@@ -277,6 +277,75 @@ async function collectRange(job) {
   }
 }
 
+// NovelPing excludes its books from automated tools, so the reader turns
+// every page. Keep each chapter they open in the chosen tab.
+const reading = new Map();
+
+async function keepOpened(tabId) {
+  const key = 'watch/' + tabId;
+  const state = (await chrome.storage.session.get(key))[key];
+  if (!state) return;
+  const {url} = await chrome.tabs.get(tabId);
+  const page = url && bookAt(url);
+  if (!chapterPage(page) || bookPrefix(page) !== state.prefix) {
+    reading.delete(tabId);
+    // Chrome hides the address once the tab leaves the site.
+    if (!url) await chrome.storage.session.remove(key);
+    return;
+  }
+  if (reading.get(tabId) === page.path) return;
+  reading.set(tabId, page.path);
+  const here = () => reading.get(tabId) === page.path;
+  const last = (await chrome.storage.local.get(state.prefix + state.last))[state.prefix + state.last];
+  let message = 'Could not read this chapter. Wait for the full text, then click Keep this chapter.';
+  try {
+    await badge({tabId}, '…');
+    let sample;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      if (attempt) await delay(sampleDelay);
+      if (!here()) return;
+      const row = await inject({tabId}, readChapter, page, true).catch(error => {
+        if (/was removed/.test(error.message)) return null;
+        throw error;
+      });
+      if (!here()) return;
+      if (row?.blocked) {
+        message = row.blocked;
+        break;
+      }
+      // The new heading can appear over the previous chapter's text.
+      const settled = row && row.title === sample?.title && row.body === sample.body
+        && !(last && last.number !== row.number && chapterText(last) === chapterText(row));
+      sample = row;
+      if (!settled) continue;
+      await chrome.storage.local.set({[state.prefix + row.number]: row});
+      if (!here()) return;
+      await chrome.storage.session.set({[key]: {prefix: state.prefix, last: row.number}});
+      return await badge({tabId}, String(row.number));
+    }
+    await chrome.storage.session.set({[key]: {...state, message}});
+    await badge({tabId}, '!');
+  } finally {
+    if (here()) reading.delete(tabId);
+  }
+}
+
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (change.url || change.status) keepOpened(tabId).catch(() => {});
+});
+
+async function watch(tabId, prefix) {
+  reading.delete(tabId);
+  await chrome.storage.session.set({['watch/' + tabId]: {prefix}});
+  await keepOpened(tabId);
+}
+
+async function unwatch(tabId) {
+  reading.delete(tabId);
+  await chrome.storage.session.remove('watch/' + tabId);
+  await badge({tabId}, '');
+}
+
 chrome.runtime.onMessage.addListener((request, sender, reply) => {
   if (sender.url !== chrome.runtime.getURL('popup.html')) return;
   if (request.action === 'reload') {
@@ -295,6 +364,11 @@ chrome.runtime.onMessage.addListener((request, sender, reply) => {
   }
   // Waking the worker is enough. It marks interrupted collections on startup.
   if (request.action === 'wake') {
+    reply({ok: true});
+    return;
+  }
+  if (book?.manual && (request.action === 'watch' || request.action === 'unwatch')) {
+    (request.action === 'watch' ? watch(request.tabId, key) : unwatch(request.tabId)).catch(() => {});
     reply({ok: true});
     return;
   }
