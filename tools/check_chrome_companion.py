@@ -113,12 +113,12 @@ def run(out: Path, site: str) -> None:
         assert popup.locator("#controls").is_hidden() == manual
         assert popup.locator("#txt").is_disabled()
         popup.locator("#single").click()
-        popup.get_by_text("Chapter 1 ready to download.").wait_for()
+        popup.get_by_text("Chapter 1 ready", exact=True).wait_for()
         assert popup.locator("#first").input_value() == popup.locator("#last").input_value() == "1"
         popup.reload()
         popup.locator("#single").click()
         popup.get_by_text("Chapter 1 was already kept.").wait_for()
-        assert popup.locator("#count").inner_text() == "1 kept on this device"
+        assert popup.locator("#count").inner_text() == "1 kept"
         with popup.expect_download() as single:
             popup.locator("#txt").click()
         assert single.value.suggested_filename.endswith("-1-1.txt")
@@ -147,7 +147,7 @@ def run(out: Path, site: str) -> None:
             flush=True,
         )
         assert popup.locator("#missing").inner_text() == "Missing 50"
-        assert popup.locator("#count").inner_text() == "49 kept on this device"
+        assert popup.locator("#count").inner_text() == "49 kept"
         assert "3 unreadable" in popup.locator("#status").inner_text()
         assert popup.locator("#txt").is_disabled()
         assert len(loads) == before
@@ -159,7 +159,7 @@ def run(out: Path, site: str) -> None:
         final.bring_to_front()
         popup.reload()
         popup.locator("#single").click()
-        popup.get_by_text("50 chapters ready to download.").wait_for()
+        popup.get_by_text("50 chapters ready", exact=True).wait_for()
         print("After reopening", popup.locator("#missing").inner_text(), flush=True)
         assert popup.locator("#bundle").count() == 0
         if portal:
@@ -169,7 +169,7 @@ def run(out: Path, site: str) -> None:
             popup.reload()
             popup.locator("#single").click()
             popup.get_by_text(re.compile(r"^Conflicting chapter")).wait_for()
-            assert popup.locator("#count").inner_text() == "50 kept on this device"
+            assert popup.locator("#count").inner_text() == "50 kept"
         out.mkdir(parents=True, exist_ok=True)
         with popup.expect_download() as saved:
             popup.locator("#txt").click()
@@ -191,16 +191,16 @@ def run(out: Path, site: str) -> None:
         assert not failures, failures
         popup.locator("#forget").click()
         popup.locator("#forget").click()
-        popup.get_by_text("0 kept on this device").wait_for()
+        popup.locator("#kept").wait_for(state="hidden")
         assert popup.locator("#txt").is_disabled()
         final.bring_to_front()
         popup.reload()
         popup.locator("#single").click()
-        popup.get_by_text("Chapter 50 ready to download.").wait_for()
+        popup.get_by_text("Chapter 50 ready", exact=True).wait_for()
         assert popup.locator("#first").input_value() == popup.locator("#last").input_value() == "50"
         popup.locator("#forget").click()
         popup.locator("#forget").click()
-        popup.get_by_text("0 kept on this device").wait_for()
+        popup.locator("#kept").wait_for(state="hidden")
         if manual:
             # A reader layout without a recognized story container requires
             # an explicit text selection. No tab is opened by the extension.
@@ -210,10 +210,10 @@ def run(out: Path, site: str) -> None:
             assert popup.locator("#txt").is_disabled()
             final.locator("p").first.evaluate("p => getSelection().selectAllChildren(p)")
             popup.locator("#single").click()
-            popup.get_by_text("Chapter 50 ready to download.").wait_for()
+            popup.get_by_text("Chapter 50 ready", exact=True).wait_for()
             popup.locator("#forget").click()
             popup.locator("#forget").click()
-            popup.get_by_text("0 kept on this device").wait_for()
+            popup.locator("#kept").wait_for(state="hidden")
         print("50 ordered chapters, one TXT, no hidden or extra pages, local data cleared")
         ctx.close()
 

@@ -1,6 +1,6 @@
 # Open Chapters for Google Chrome
 
-[Download the Chrome extension (ZIP, version 2.6.16)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.16/TOC-Extractor-2.6.16-chrome-companion.zip)
+[Download the Chrome extension (ZIP, version 2.6.17)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.17/TOC-Extractor-2.6.17-chrome-companion.zip)
 
 Save chapters in one TXT using the Chrome tab where you already read the book. You can use the extension on its own. Only save material you have permission to keep.
 
@@ -24,7 +24,7 @@ Leave **Developer mode** on and finish or stop your collections. Unzip the updat
 1. Open chapter 1 in your regular Chrome tab. Make sure the chapter text is visible.
 2. Click the TOC Extractor icon. Set **First** to **1** and **Last** to **50**.
 3. Click **Collect range 1–50**. Leave the reading tab open. You can close the popup and reopen it on the same tab to check progress or click **Stop**.
-4. When the popup says **50 chapters ready to download**, click **Save TXT**. Check Chrome Downloads for a file ending in `-1-50.txt`.
+4. When the popup says **50 chapters ready**, click **Save TXT**. Check Chrome Downloads for a file ending in `-1-50.txt`.
 
 | Start the range | Save the finished file |
 | --- | --- |
@@ -34,7 +34,7 @@ Leave **Developer mode** on and finish or stop your collections. Unzip the updat
 
 ## TXT options
 
-Select **TXT options** above **Save TXT**. Choose **Save options** to remember your changes, then **Save TXT** to download one file.
+Select **TXT options** above **Save TXT**. Choose **Save** to remember your changes, then **Save TXT** to download one file.
 
 | Customize the file | Check for an update |
 | --- | --- |
@@ -44,11 +44,11 @@ Select **TXT options** above **Save TXT**. Choose **Save options** to remember y
 - **Ask where to save each TXT** lets you change the name and folder for each file. Allow Chrome's optional downloads permission when saving this setting. Canceling the dialog leaves your chapters intact. With this option off, Chrome follows your usual download settings.
 - **Cleanup** remembers separate rules for each site. Select a line under **Review repeated lines** or type up to 100 phrases, one per line. Punctuation is literal and matching ignores case. For example, `Example.com` matches `EXAMPLE.COM` and leaves `ExampleXcom` alone.
 - **Only remove matching whole lines** keeps a phrase if it occurs within a longer sentence. Repeated dialogue can be intentional, so review the example and match count before saving. No suggestion is applied automatically.
-- **Clear rules** followed by **Save options** restores unfiltered exports. The original chapters stay on the device. If cleanup empties a chapter or creates duplicate text, adjust the rules before downloading.
+- **Clear rules** followed by **Save** restores unfiltered exports. The original chapters stay on the device. If cleanup empties a chapter or creates duplicate text, adjust the rules before downloading.
 
 ## Save 51–100 from another chapter
 
-From chapter 21, 40, 50 or another readable chapter of the same book, set **First** to **51** and **Last** to **100**. Click **Collect range 51–100**. The extension looks for the first missing chapter in that range. You can keep earlier chapters on the device. Only 51–100 go into this file.
+From chapter 21, 40, 50 or another readable chapter of the same book, set **First** to **51** and **Last** to **100**. Click **Collect range 51–100**. The extension looks for the first missing chapter in that range and skips chapters you already have. You can keep earlier chapters on the device. Only 51–100 go into this file.
 
 On FreeWebNovel, FanMTL and GrisiaNovel the extension opens the numbered chapter address. On MTL-Novel it checks the book's links for the full chapter address. On Fictionzone it looks for a numbered link or the previous saved ID. If neither is available, it can follow the reader's visible Next or Previous controls, which takes longer. It stops if it cannot confirm the destination.
 
@@ -67,14 +67,15 @@ On Fictionzone, use the chapter number in the heading. The long IDs in the addre
 
 **NovelPing** excludes book pages from automated scans. Open the readable chapters yourself, then use **Collect open tabs**. You can work in batches, close those tabs once kept and download a single continuous range later. **Collect range** is unavailable for NovelPing.
 
-GrisiaNovel and NovelPing were checked against public links and simulated chapter pages. Their live chapter layouts remain unverified. If the extension cannot find a text area, select the full chapter text in the tab and click **Keep this chapter**.
+GrisiaNovel's reader was checked on live chapters. NovelPing's live layout remains unverified. If the extension cannot find a text area, select the full chapter text in the tab and click **Keep this chapter**.
 
 ## If collection pauses
 
 - **Missing 2–50** for a 1–50 range means only chapter 1 is stored. Leave **First** at 1 and **Last** at 50, then click **Collect range**.
 - **Save TXT is disabled** while the range is running or incomplete. For a partial file, stop the range and set **Last** to the last consecutive chapter kept. **Use kept range** selects the lowest and highest saved numbers. Any gaps still need to be filled.
 - **A site check, rate limit or locked page** pauses collection. Wait until you can read the page normally. Reopen the first missing chapter or the last saved one and click **Collect range** with the same numbers. You can also resume this way after restarting Chrome.
-- **Repeated text or a missing Next button** means the extension could not confirm the next chapter. Check the page and chapter heading before resuming.
+- **Repeated text or no usable Next button** means the extension could not confirm the next chapter. The book may end there, or the site may have skipped or misnumbered a chapter. Open the chapter named in the message, or set **Last** to the last chapter kept.
+- **The site shortened this chapter** means most paragraphs were cut off with "…". Reload the page and check that you can read the full text before resuming.
 
 ## Storage and limits
 

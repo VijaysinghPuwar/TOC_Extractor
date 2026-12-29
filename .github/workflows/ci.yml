@@ -222,3 +222,7 @@ jobs:
         run: .venv/bin/python tools/check_chrome_range.py "$RUNNER_TEMP/range-check"
       - name: Collect six books in parallel and verify TXT settings and update checks
         run: .venv/bin/python tools/check_chrome_stress.py
+      - name: Check pages that once stopped a range or spoiled a file
+        run: .venv/bin/python tools/check_chrome_edges.py
+      - name: Collect ten books while pages fail and the worker is killed
+        run: .venv/bin/python tools/check_chrome_load.py

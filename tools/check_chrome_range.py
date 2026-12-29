@@ -100,10 +100,16 @@ def grisia_address(n: int) -> str:
 
 def grisia_chapter(n: int, *, obstacle: str = "") -> str:
     link = grisia_address(n + 2 if obstacle else n + 1)
+    # The site's own layout: the number above the name, and the text in two
+    # halves with an ad between them.
     return (
-        f"<main><h1>Chapter {n}: A journey</h1>"
-        f"<article><p>Field note {n}. {'A reminder of the summer. ' * 12}</p></article>"
-        f'<a href="{link}" aria-label="Next chapter">→</a></main>'
+        f'<div class="reader-doc"><main><header><h1><span>The Journey · Chapter {n}</span>'
+        "<br>A journey</h1></header>"
+        f'<div class="override-author-css"><p>Field note {n}. {"A reminder of the summer. " * 12}'
+        '</p></div><div class="my-6">Sponsored item</div>'
+        '<div class="override-author-css override-author-css--segunda-metade">'
+        f"<p>Second half of {n}.</p></div></main>"
+        f'<a href="{link}" aria-label="Next chapter">→</a></div>'
     )
 
 
@@ -199,7 +205,7 @@ def run(out: Path, site: str, *, full_delay: bool = False) -> None:
         popup = panel()
         if portal:
             popup.locator("#single").click()
-            popup.get_by_text("Chapter 1 ready to download.").wait_for()
+            popup.get_by_text("Chapter 1 ready", exact=True).wait_for()
         assert popup.locator("#first").input_value() == "1"
         popup.locator("#last").fill("50")
         popup.locator("#run").click()
@@ -210,7 +216,7 @@ def run(out: Path, site: str, *, full_delay: bool = False) -> None:
         popup.get_by_text(re.compile("Paused.*verification")).wait_for(timeout=8000)
         assert visited == [1, 2, 3, 4]
         assert popup.locator("#txt").is_disabled()
-        assert popup.locator("#count").inner_text() == "3 kept on this device"
+        assert popup.locator("#count").inner_text() == "3 kept"
         print("Popup closed, stopped at verification, 3 kept, no retries.", flush=True)
         obstacles.clear()
         reader.reload()
@@ -219,7 +225,7 @@ def run(out: Path, site: str, *, full_delay: bool = False) -> None:
         popup.locator("#progress").evaluate(
             """progress => {
                 const observer = new MutationObserver(() => {
-                    if (!progress.textContent.startsWith("Kept through chapter 4.")) return;
+                    if (!progress.textContent.startsWith("Next: chapter 5")) return;
                     observer.disconnect();
                     document.getElementById("stop").click();
                 });
@@ -227,18 +233,16 @@ def run(out: Path, site: str, *, full_delay: bool = False) -> None:
             }"""
         )
         popup.locator("#run").click()
-        popup.get_by_text(re.compile("Paused.*Stopped")).wait_for()
+        popup.get_by_text("Stopped.", exact=True).wait_for()
         assert visited[-1] == 4
         popup.locator("#run").click()
-        popup.get_by_text(re.compile("Complete.*Save TXT")).wait_for(
-            timeout=450000 if full_delay else 60000
-        )
+        popup.locator("#missing[data-ready=true]").wait_for(timeout=450000 if full_delay else 60000)
         assert visited == [1, 2, 3, 4, *range(4, 51)], visited
-        assert popup.locator("#count").inner_text() == "50 kept on this device"
+        assert popup.locator("#count").inner_text() == "50 kept"
         assert popup.locator("body").bounding_box()["height"] <= 600
         assert len(ctx.pages) == 2
         if not portal:
-            assert popup.locator("#source").inner_text().endswith("Chapter 50")
+            assert popup.locator("#source").inner_text() == "On chapter 50"
         assert popup.locator("#bundle").count() == 0
         with popup.expect_download() as saved:
             popup.locator("#txt").click()
@@ -267,6 +271,11 @@ def run(out: Path, site: str, *, full_delay: bool = False) -> None:
                     "“Keep the last line.”\n[Final score]\n“Visit NovelPing for the full chapter.”"
                 )
                 assert txt.count(expected) == 50
+            if site == "grisianovel":
+                assert [f"Second half of {n}." in txt for n in range(1, 51)] == [True] * 50
+                assert re.findall(r"^Chapter (\d+): A journey$", txt, re.M) == [
+                    str(n) for n in range(1, 51)
+                ]
         print("Manual stop, resume, 50 in one TXT, no ad labels.", flush=True)
         # Request a second range from inside, before or after the saved book.
         start = {
@@ -283,12 +292,10 @@ def run(out: Path, site: str, *, full_delay: bool = False) -> None:
         popup.locator("#last").fill("100")
         before = len(visited)
         popup.locator("#run").click()
-        popup.get_by_text(re.compile("Complete.*Save TXT")).wait_for(
-            timeout=600000 if full_delay else 85000
-        )
+        popup.locator("#missing[data-ready=true]").wait_for(timeout=600000 if full_delay else 85000)
         prefix = [50] if portal else ["index"] if site == "mtl-novel" else []
         assert visited[before:] == [*prefix, *range(51, 101)], visited[before:]
-        assert popup.locator("#count").inner_text() == "100 kept on this device"
+        assert popup.locator("#count").inner_text() == "100 kept"
         with popup.expect_download() as saved:
             popup.locator("#txt").click()
         assert saved.value.suggested_filename.endswith("-51-100.txt")
@@ -323,7 +330,7 @@ def run(out: Path, site: str, *, full_delay: bool = False) -> None:
             popup.locator("#last").fill("104")
             before = len(visited)
             popup.locator("#run").click()
-            popup.get_by_text(re.compile("Complete.*Save TXT")).wait_for(timeout=50000)
+            popup.locator("#missing[data-ready=true]").wait_for(timeout=50000)
             assert visited[before:] == ([104, 103, 104] if portal else [103, 104])
         assert not unexpected, unexpected
         print("Rate limit, locked chapter and unrelated Next link all stopped.")

@@ -2,46 +2,88 @@
 // No navigation, requests, cookies or page scripts.
 export function readChapter(page, checking = false, allowSelection = false) {
   // A tab may navigate between tabs.query and executeScript.
-  if (location.origin !== page.origin || location.pathname !== page.path || document.readyState !== 'complete') return null;
+  if (location.origin !== page.origin || location.pathname !== page.path) return null;
+  // A complete HTML chapter is readable while slow ads are still loading.
+  if (document.readyState !== 'complete' && !(page.html && document.readyState === 'interactive')) return null;
   const visible = el => el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}) && el.getClientRects().length > 0;
   const clean = text => text.replace(/[\u200b-\u200d\u2060\ufeff]/g, '').trim();
-  const findVisible = selector => [...document.querySelectorAll(selector)].find(visible);
-  const text = document.body.innerText;
-  if (/just a moment|verify you are human|performing security verification|checking your browser/i.test(document.title)
-      || document.querySelector('form#challenge-form, #challenge-running, .cf-turnstile')
-      || /verify you are human|performing security verification|checking your browser/i.test(text.slice(0, 600))) {
-    return checking ? {blocked: 'Site verification required. Complete the check yourself before resuming.'} : null;
-  }
-  if (/too many requests|rate limit(?:ed| exceeded)|access denied|error (?:1015|1020)|429 Too Many Requests/i.test(document.title + '\n' + text.slice(0, 500))) {
-    return checking ? {blocked: 'The site limited access. Wait until the site allows reading again.'} : null;
-  }
-  if (/unlock (?:this|the) chapter|chapter is locked|(?:log ?in|sign in|register) to (?:read|continue|unlock|access|view)/i.test(text)) {
-    return checking ? {blocked: 'This chapter is locked or requires sign-in.'} : null;
-  }
-  if (!page.chapterId && !page.number) return null;
-  const box = page.content.map(findVisible).find(Boolean);
-  const selection = allowSelection && page.selectable && !box && window.getSelection();
-  if (!box && !selection) return null;
+  const split = text => clean(text).split('\n').map(line => line.trim()).filter(Boolean);
+  const blocked = reason => checking ? {blocked: reason} : null;
+  const lines = split(document.body.innerText);
 
+  const found = page.content.map(selector => [...document.querySelectorAll(selector)].filter(visible)).find(list => list.length) || [];
+  const boxes = page.halves ? found : found.slice(0, 1);
+  // innerText omits hidden prose. Never change the reader's document.
+  let story = boxes.flatMap(box => split(box.innerText));
+
+  const numbered = /\bchapter\s*#?\s*(\d+)\b(?!\.\d)/i;
   const label = [...document.querySelectorAll(page.headings)]
     .find(el => visible(el) && /\bchapter\s*#?\s*\d+/i.test(el.innerText));
-  if (checking && !label) return null;
-  const title = label ? clean(label.innerText).split('\n')[0] : 'Chapter ' + page.number;
+  const heading = label ? split(label.innerText) : [];
+  const at = Math.max(0, heading.findIndex(line => numbered.test(line)));
+  let title = label ? heading[at] : 'Chapter ' + page.number;
   // Fictionzone's URL has an opaque ID. Only the visible heading numbers the chapter.
-  const number = Number(title.match(/\bchapter\s*#?\s*(\d+)\b(?!\.\d)/i)?.[1]);
-  if (!Number.isInteger(number) || (!page.portal && page.number !== number)) return null;
-  // innerText omits hidden prose. Never change the reader's document.
-  let body = clean(box ? box.innerText : selection.toString());
-  for (const ad of box?.querySelectorAll('div[id^="pf-"],div[id^="bg-ssp-"],nav,aside,button,.adsbygoogle,.chapter-ad,.guide-message') || []) {
-    if (!visible(ad)) continue;
-    const text = clean(ad.innerText);
-    if (text) body = body.split('\n').filter(line => line.trim() !== text).join('\n');
+  const number = Number(title.match(numbered)?.[1]);
+  const matches = Number.isInteger(number) && (page.portal || page.number === number);
+  if (page.halves && heading[at + 1]) {
+    // GrisiaNovel shows "BOOK · CHAPTER 2" above the chapter's name.
+    const name = heading.slice(at + 1).join(' ');
+    title = Number(name.match(numbered)?.[1]) === number ? name : 'Chapter ' + number + ': ' + name;
+  }
+
+  // Site notices replace or surround a chapter. When this chapter is on the
+  // page, its title and story may use the same words, such as "Access Denied".
+  const readable = !!label && matches && story.join('\n').length >= 100;
+  const own = new Set(readable ? [...story, ...heading] : []);
+  const around = lines.filter(line => !own.has(line));
+  // Breadcrumbs and links can repeat the chapter's title.
+  const top = limit => {
+    let size = 0;
+    return lines.filter(line => (size += line.length + 1) - line.length <= limit)
+      .filter(line => !own.has(line) && !(readable && numbered.test(line))).join('\n');
+  };
+  const pageTitle = readable ? '' : document.title;
+  if (/just a moment|verify you are human|performing security verification|checking your browser/i.test(pageTitle)
+      || document.querySelector('form#challenge-form, #challenge-running') || (!readable && document.querySelector('.cf-turnstile'))
+      || /verify you are human|performing security verification|checking your browser/i.test(top(600))) {
+    return blocked('Site verification required. Complete the check yourself before resuming.');
+  }
+  if (/too many requests|rate limit(?:ed| exceeded)|access denied|error (?:1015|1020)|429 Too Many Requests/i.test(pageTitle + '\n' + top(500))) {
+    return blocked('The site limited access. Wait until the site allows reading again.');
+  }
+  const lock = /unlock (?:this|the) chapter|chapter is locked/i;
+  const login = /(?:log ?in|sign in|register) to (?:read|continue|unlock|access|view)/i;
+  // Characters log in to things too. A notice inside the story is a control,
+  // starts with the request or mentions reading on.
+  const storyLogin = /^(?:please )?(?:log ?in|sign in|register) to|(?:log ?in|sign in|register) to \w+ (?:reading|more|this chapter|the (?:full|rest|next|chapter))/i;
+  const controls = boxes.flatMap(box => [...box.querySelectorAll('a, button, [role="button"]')]).filter(visible);
+  if (lines.some(line => lock.test(line)) || around.some(line => login.test(line))
+      || story.some(line => login.test(line) && storyLogin.test(line)) || controls.some(el => login.test(el.innerText))) {
+    return blocked('This chapter is locked or requires sign-in.');
+  }
+  if (!page.chapterId && !page.number) return null;
+  const selection = allowSelection && page.selectable && !boxes.length && window.getSelection();
+  if (!boxes.length && !selection) return null;
+  if (checking && !label) return null;
+  if (!matches) return null;
+  if (selection) story = split(selection.toString());
+
+  // Remove each ad as a block. An ad can span several lines.
+  for (const ad of boxes.flatMap(box => [...box.querySelectorAll('div[id^="pf-"],div[id^="bg-ssp-"],nav,aside,button,.adsbygoogle,.chapter-ad,.guide-message')])) {
+    const block = visible(ad) ? split(ad.innerText) : [];
+    for (let i = 0; block.length && i + block.length <= story.length;) {
+      if (block.every((line, k) => story[i + k] === line)) story.splice(i, block.length);
+      else i++;
+    }
+  }
+  // Some sites cut every paragraph short for visitors they do not trust.
+  if (story.length >= 10 && story.filter(line => line.endsWith('…')).length > story.length / 2) {
+    return blocked('The site shortened this chapter. Reload the page and check that you can read the full text.');
   }
   // FanMTL appends promotions to story paragraphs, sometimes after dialogue.
   // Only remove a complete ad at a sentence boundary. Keep source credits.
   const promotion = /(?:^|(?<=[.!?…"'”’\]])\s+)(?:Read this novel at|Get faster updates on|Follow the newest chapters on|Read the latest chapters at|Visit|New chapters come out on|This chapter is updated first at|Enjoying the story\? Read on at) n[o\u043e]velping(?:\.com| \. com|\(\.\)com| dot com)?(?: for the (?:full chapter|best experience)| first)?\.$/iu;
-  body = body.split('\n').map(line => line.trim())
-    .filter(line => !/^advertisement$/i.test(line) && !(page.portal && line === 'ad'))
+  let body = story.filter(line => !/^advertisement$/i.test(line) && !(page.portal && line === 'ad'))
     .map(line => {
       if (page.site === 'fanmtl') return line.replace(promotion, '');
       if (page.site !== 'freewebnovel') return line;
@@ -53,27 +95,28 @@ export function readChapter(page, checking = false, allowSelection = false) {
   return {number, title, body, chapterId: page.chapterId};
 }
 
+// html: the server sends the whole chapter, so reading need not wait for ads.
+// halves: a chapter is split between containers around an ad.
 const sites = {
   'fictionzone.net': {
     site: 'fictionzone', portal: true, storage: 'fictionzone/fq',
     content: ['.chapter-content-refresh__body', '.chapter-text'], headings: '.chapter-article-title, .hdr-chapter',
   },
   'freewebnovel.com': {
-    site: 'freewebnovel', storage: 'book',
+    site: 'freewebnovel', storage: 'book', html: true,
     content: ['div#article', 'div.txt'], headings: 'span.chapter, h1, h2, .chapter-title',
   },
   'fanmtl.com': {
-    site: 'fanmtl', storage: 'fanmtl',
+    site: 'fanmtl', storage: 'fanmtl', html: true,
     content: ['#chapter-article .chapter-content'], headings: '#chapter-article .titles h2, #chapter-article h2',
   },
   'mtl-novel.com': {
-    site: 'mtl-novel', storage: 'mtl-novel',
+    site: 'mtl-novel', storage: 'mtl-novel', html: true,
     content: ['#chapter-reader #chapter-par'], headings: '#chapter-reader h1.main-title',
   },
   'grisianovel.com': {
-    site: 'grisianovel', storage: 'grisianovel', selectable: true,
-    content: ['[data-chapter-content]', '.chapter-content', '#chapter-content', '.reader-content', 'article .prose', 'main article'],
-    headings: 'h1, h2, .chapter-title',
+    site: 'grisianovel', storage: 'grisianovel', selectable: true, halves: true,
+    content: ['.reader-doc .override-author-css'], headings: '.reader-doc h1',
   },
   'novelping.com': {
     site: 'novelping', storage: 'novelping', selectable: true, manual: true,
@@ -132,6 +175,14 @@ export function cleanStored(row) {
   return row;
 }
 
+// Compare chapters by their words. Large books are compared often, so keep
+// the result for as long as the chapter itself.
+const words = new WeakMap();
+export function chapterText(row) {
+  if (!words.has(row)) words.set(row, row.body.replace(/\s+/g, ' ').trim());
+  return words.get(row);
+}
+
 export function selectRange(chapters, first, last) {
   if (!validRange(first, last)) {
     return {error: 'Choose a range of 1 to 1,000 chapters.', rows: []};
@@ -145,7 +196,7 @@ export function selectRange(chapters, first, last) {
       missing.push(start === n ? String(n) : start + '–' + n);
       continue;
     }
-    const key = row.body.replace(/\s+/g, ' ').trim();
+    const key = chapterText(row);
     if (seen.has(key)) return {error: 'Repeated chapter text at ' + n + '. Check the saved pages.', rows};
     seen.add(key);
     rows.push(row);
