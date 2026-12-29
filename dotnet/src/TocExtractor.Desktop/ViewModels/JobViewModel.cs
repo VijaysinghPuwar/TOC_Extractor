@@ -435,7 +435,9 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
             {
                 var reason = scan.Problem ?? "The scan could not finish.";
                 if (scan.Obstacle == Obstacle.HumanCheck && Uri.TryCreate(scan.NovelUrl, UriKind.Absolute, out var uri)
-                    && uri.Host is "freewebnovel.com" or "www.freewebnovel.com")
+                    && (uri.Host is "freewebnovel.com" or "www.freewebnovel.com" or "fanmtl.com" or "www.fanmtl.com"
+                        or "mtl-novel.com" or "grisianovel.com" or "novelping.com"
+                        || (uri.Host == "fictionzone.net" && uri.AbsolutePath.StartsWith("/omniportal/fq/", StringComparison.Ordinal))))
                 {
                     reason += " If you can read chapters in regular Chrome, use Open Chapters and choose Import from Chrome here.";
                 }

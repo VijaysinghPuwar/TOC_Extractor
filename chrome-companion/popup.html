@@ -3,23 +3,34 @@
 <meta charset="utf-8">
 <title>TOC Extractor</title>
 <link rel="stylesheet" href="popup.css">
-<header><strong>TOC Extractor</strong><span>Open chapters</span></header>
+<header>
+  <strong><img src="icons/32.png" srcset="icons/48.png 2x" alt="" width="24" height="24">TOC Extractor</strong>
+  <span>Open Chapters</span>
+</header>
 <h1 id="book">Looking for a book…</h1>
-<p id="source">Open a FreeWebNovel book or chapter in this tab.</p>
+<p id="source">Open a book on FreeWebNovel, Fictionzone (fq), FanMTL, MTL-Novel, GrisiaNovel or NovelPing in this tab.</p>
 <main hidden>
   <div class="row">
     <button id="single">Keep this chapter</button>
     <button id="batch" class="light">Collect open tabs</button>
   </div>
-  <p>Reads loaded chapters of this book in this window. No new pages are requested.</p>
+  <p id="help">Open the first chapter to collect a range, or collect chapters already open in this window.</p>
   <section>
     <div class="row"><strong id="count"></strong><button id="forget" class="link">Clear book</button></div>
     <div class="row range">
-      <label>First<input type="number" min="1" max="100000" id="first" value="1"></label>
-      <label>Last<input type="number" min="1" max="100000" id="last" value="50"></label>
+      <label>First<input type="number" min="1" max="100000" id="first" placeholder="—"></label>
+      <label>Last<input type="number" min="1" max="100000" id="last" placeholder="—"></label>
     </div>
-    <progress max="50" value="0"></progress>
-    <p id="missing"></p>
+    <div id="controls" hidden>
+      <button id="run">Collect range</button>
+      <button id="stop" hidden>Stop</button>
+      <p id="progress" role="status"></p>
+    </div>
+    <progress max="1" value="0" aria-label="Chapters in the selected range"></progress>
+    <div class="row">
+      <p id="missing" aria-live="polite"></p>
+      <button id="auto" class="link" hidden>Use kept range</button>
+    </div>
     <div class="row"><button id="txt">Save TXT</button><button id="bundle" class="light">Save for desktop</button></div>
   </section>
 </main>

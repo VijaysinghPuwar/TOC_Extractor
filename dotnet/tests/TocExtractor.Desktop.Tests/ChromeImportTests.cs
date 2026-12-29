@@ -9,10 +9,10 @@ public sealed class ChromeImportTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static string Data(string slug = "the-journey", int count = 50, int last = 50, bool duplicate = false) =>
+    private static string Data(string slug = "the-journey", int count = 50, int last = 50, bool duplicate = false, string format = "toc-open-1") =>
         JsonSerializer.Serialize(new
         {
-            format = "toc-open-1",
+            format,
             slug,
             first = 1,
             last,
@@ -23,6 +23,29 @@ public sealed class ChromeImportTests
                 body = $"Field note {(duplicate ? 1 : n)}. " + string.Concat(Enumerable.Repeat("We walked through the field at dawn before the rain arrived. ", 10)),
             }),
         });
+
+    [Theory]
+    [InlineData("toc-open-fanmtl-1", "https://www.fanmtl.com/novel/the-journey.html", "https://www.fanmtl.com/novel/the-journey_50.html")]
+    [InlineData("toc-open-mtl-1", "https://mtl-novel.com/novel/the-journey/", "https://mtl-novel.com/novel/the-journey/chapter-50/")]
+    [InlineData("toc-open-grisia-1", "https://grisianovel.com/novel/the-journey", "https://grisianovel.com/novel/the-journey/chapters/50")]
+    [InlineData("toc-open-ping-1", "https://novelping.com/book/the-journey", "https://novelping.com/book/the-journey/chapter-50")]
+    public async Task Imports_keep_the_site_as_part_of_the_local_book_identity(string format, string expectedBook, string expectedChapter)
+    {
+        var file = Path.Combine(Harness.Scratch(), "book.tocbook");
+        await File.WriteAllTextAsync(file, Data(format: format), Token);
+        var imported = await ChromeBook.LoadAsync(file, Token);
+        Assert.Equal(expectedBook, imported.Scan.NovelUrl);
+        Assert.Equal(expectedChapter, imported.Scan.Chapters[^1].Url);
+        Assert.Equal(50, imported.Scan.Chapters.Count);
+    }
+
+    [Fact]
+    public async Task Unknown_export_source_is_rejected()
+    {
+        var file = Path.Combine(Harness.Scratch(), "bad.tocbook");
+        await File.WriteAllTextAsync(file, Data(format: "unexpected"), Token);
+        await Assert.ThrowsAsync<SessionException>(() => ChromeBook.LoadAsync(file, Token));
+    }
 
     [AvaloniaFact]
     public async Task Fifty_chapters_from_Chrome_can_be_saved_and_read_without_a_live_scan()
@@ -74,6 +97,42 @@ public sealed class ChromeImportTests
         Assert.False(h.Job.ScanReady);
         Assert.False(h.Job.SaveCommand.CanExecute(null));
         await h.ViewModel.DisposeAsync();
+    }
+
+    [Theory]
+    [InlineData("9007199254740993000", "9007199254740993002", true)]
+    [InlineData("9007199254740993000", "9007199254740993001", false)]
+    [InlineData("9007199254740993000", "../wrong", false)]
+    [InlineData("9007199254740993000", null, false)]
+    [InlineData("bad-book", "9007199254740993002", false)]
+    public async Task Fictionzone_imports_only_distinct_exact_ids(string book, string? second, bool valid)
+    {
+        var file = Path.Combine(Harness.Scratch(), "fq.tocbook");
+        var data = JsonSerializer.Serialize(new
+        {
+            format = "toc-open-fq-1",
+            slug = book,
+            first = 10,
+            last = 11,
+            chapters = new[] { "9007199254740993001", second }.Select((id, i) => new
+            {
+                chapterId = id,
+                number = i + 10,
+                title = $"Chapter {i + 10}: The journey",
+                body = $"Field note {i}. " + new string('a', 150),
+            }),
+        });
+        await File.WriteAllTextAsync(file, data, Token);
+        if (!valid)
+        {
+            await Assert.ThrowsAsync<SessionException>(() => ChromeBook.LoadAsync(file, Token));
+            return;
+        }
+
+        var imported = await ChromeBook.LoadAsync(file, Token);
+        Assert.Equal($"https://fictionzone.net/omniportal/fq/{book}", imported.Scan.NovelUrl);
+        Assert.Equal($"{imported.Scan.NovelUrl}/9007199254740993001", imported.Scan.Chapters[0].Url);
+        Assert.Equal($"{imported.Scan.NovelUrl}/{second}", imported.Scan.Chapters[1].Url);
     }
 
     [Theory]
