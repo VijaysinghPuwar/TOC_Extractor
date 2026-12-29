@@ -13,9 +13,11 @@ const prefix = book && bookPrefix(book);
 const onChapter = chapterPage(book);
 const rangeKey = 'range/' + prefix;
 const progressKey = 'progress/' + prefix;
+const watchKey = 'watch/' + active?.id;
 let getOptions;
 let customRange = false;
 let progress;
+let watching = false;
 const priorAccess = book && await chrome.permissions.contains({origins: [book.origin + '/*']});
 
 function keptRange() {
@@ -61,6 +63,8 @@ function refresh() {
   bar.value = running ? progress.through - first + 1 : rows.length;
   el('single').disabled = locked || !onChapter;
   el('batch').disabled = locked;
+  el('watch').textContent = watching ? 'Stop keeping chapters' : 'Keep chapters as I read';
+  el('watch').dataset.on = String(watching);
   el('forget').disabled = locked;
   el('txt').disabled = locked || !!error;
   el('options').disabled = !!locked;
@@ -76,6 +80,12 @@ function showProgress(state) {
     el('first').value = state.first;
     el('last').value = state.last;
   }
+  refresh();
+}
+
+function showWatch(state) {
+  watching = state?.prefix === prefix;
+  el('status').textContent = watching && state.message || '';
   refresh();
 }
 
@@ -212,7 +222,7 @@ if (!book) {
 } else {
   el('book').textContent = book.portal ? 'Fictionzone · ' + book.slug : book.slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   el('book').title = el('book').textContent;
-  el('help').hidden = !book.manual;
+  el('help').hidden = el('watch').hidden = !book.manual;
   // Fictionzone's address does not include the chapter's number.
   const showChapter = page => {
     el('source').textContent = page?.origin === book.origin && page.slug === book.slug && page.number
@@ -232,6 +242,7 @@ if (!book) {
         refresh();
       }
     }
+    if (area === 'session' && changes[watchKey]) showWatch(changes[watchKey].newValue);
     if (area !== 'local') return;
     let changed = false;
     for (const [key, change] of Object.entries(changes)) {
@@ -285,6 +296,7 @@ if (!book) {
   }
   el('run').onclick = () => rangeAction('start');
   el('stop').onclick = () => rangeAction('stop');
+  el('watch').onclick = () => rangeAction(watching ? 'unwatch' : 'watch');
   el('single').onclick = () => collect(false);
   el('batch').onclick = () => collect(true);
   getOptions = await setupOptions(book, () => {
@@ -310,6 +322,6 @@ if (!book) {
     el('status').textContent = 'Book cleared.';
     refresh();
   };
-  refresh();
+  showWatch((await chrome.storage.session.get(watchKey))[watchKey]);
   document.querySelector('main').hidden = false;
 }

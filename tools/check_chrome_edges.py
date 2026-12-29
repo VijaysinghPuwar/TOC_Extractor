@@ -12,6 +12,7 @@ from playwright.sync_api import sync_playwright
 
 BOOK = "https://freewebnovel.com/novel/the-journey/chapter-"
 PORTAL = "https://fictionzone.net/omniportal/fq/777/"
+PING = "https://novelping.com/book/the-journey/chapter-"
 COMPLETE = "Complete."
 CHECKS = []
 
@@ -47,6 +48,41 @@ def portal_chapter(n):
             setTimeout(() => document.querySelector('p').innerText =
                 'Field note ' + n + '. ' + 'We walked through the field at dawn. '.repeat(12), 300);
         }}</script>"""
+
+
+def ping_chapter(n, *, late=0, story="", outside=""):
+    """NovelPing swaps the address, heading and text in place after a click.
+
+    With late, the old text stays that long and the new text then arrives in parts.
+    """
+    return f"""<title>Chapter {n}</title><h1>THE JOURNEY</h1><h2>Chapter {n}: A journey</h2>
+        <a class="js-chapter-nav" id="prev" href="chapter-{n - 1}-a-journey">Prev Chapter</a>
+        <a class="js-chapter-nav" id="next" href="chapter-{n + 1}-a-journey">Next Chapter</a>
+        <div id="chr-content" class="chr-c"><p>{prose(n)}</p><br>{story}</div>{outside}<script>
+        const show = n => {{
+            document.title = 'Chapter ' + n;
+            document.querySelector('h2').innerText = 'Chapter ' + n + ': A journey';
+            prev.href = 'chapter-' + (n - 1) + '-a-journey';
+            next.href = 'chapter-' + (n + 1) + '-a-journey';
+            const write = lines => {{
+                document.querySelector('#chr-content').innerHTML = '<p>Field note ' + n + '. '
+                    + 'We walked through the field at dawn. '.repeat(lines) + '</p><br>';
+                if (lines < 12) setTimeout(write, 20, lines + 1);
+            }};
+            if ({late}) setTimeout(write, {late}, 4);
+            else write(12);
+        }};
+        const number = () => Number(location.pathname.match(/chapter-(\\d+)/)[1]);
+        for (const link of document.querySelectorAll('.js-chapter-nav')) link.onclick = event => {{
+            event.preventDefault();
+            const url = link.href;
+            setTimeout(() => {{ history.pushState(0, '', url); show(number()); }}, 240);
+        }};
+        onpopstate = () => show(number());</script>"""
+
+
+def ping(n):
+    return f"{PING}{n}-a-journey"
 
 
 def saved(n, text=None):
@@ -94,7 +130,7 @@ class Rig:
         elif self.pages.get(url) == "offline":
             route.abort("internetdisconnected")
         elif url in self.pages:
-            self.visited.append(int(re.findall(r"\d+", url)[-1]))
+            self.visited += [int(n) for n in re.findall(r"\d+", url)[-1:]]
             route.fulfill(content_type="text/html; charset=utf-8", body=self.pages[url])
         else:
             route.abort()
@@ -132,9 +168,33 @@ class Rig:
         ended.first.wait_for(timeout=45000)
         return ui.locator("#progress").inner_text() or COMPLETE
 
+    def kill_worker(self):
+        session = self.context.browser.new_browser_cdp_session()
+        for target in session.send("Target.getTargets")["targetInfos"]:
+            if target["type"] == "service_worker":
+                session.send("Target.closeTarget", {"targetId": target["targetId"]})
+        time.sleep(1)
+
     def collect(self, ui, first, last):
         self.start(ui, first, last)
         return self.result(ui)
+
+    def badge(self, text, *, timeout=20):
+        """Wait for the text on the extension's icon in the reading tab."""
+        ask = """async () => {
+            const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
+            return chrome.action.getBadgeText({tabId: tab.id});
+        }"""
+        self.reader.bring_to_front()
+        end = time.monotonic() + timeout
+        while (shown := self.worker.evaluate(ask)) != text:
+            assert time.monotonic() < end, f"The icon shows {shown!r}, not {text!r}."
+            time.sleep(0.02)
+
+    def read_on(self, *numbers):
+        for n in numbers:
+            self.reader.locator("#next").click()
+            self.badge(str(n))
 
     def rows(self):
         stored = self.worker.evaluate("() => chrome.storage.local.get(null)")
@@ -258,17 +318,145 @@ def a_stopped_worker_does_not_lock_the_popup(rig):
     rig.start(ui, 1, 50)
     ui.locator("#progress").filter(has_text="Next: chapter").wait_for()
     ui.close()
-    session = rig.context.browser.new_browser_cdp_session()
-    for target in session.send("Target.getTargets")["targetInfos"]:
-        if target["type"] == "service_worker":
-            session.send("Target.closeTarget", {"targetId": target["targetId"]})
-    time.sleep(1)
+    rig.kill_worker()
     count = len(rig.visited)
     ui = rig.popup()
     assert rig.result(ui).startswith("Interrupted.")
     assert ui.locator("#run").is_enabled() and ui.locator("#stop").is_hidden()
     assert len(rig.visited) == count
     assert rig.collect(ui, 1, 6) == COMPLETE
+
+
+@check
+def chapters_are_kept_as_the_reader_opens_them(rig):
+    ui = rig.open(ping(1), {ping(1): ping_chapter(1)})
+    assert ui.locator("#run").is_hidden() and ui.locator("#file").is_hidden()
+    ui.locator("#watch").click()
+    rig.badge("1")
+    ui.close()  # Clicking the page closes the real popup.
+    rig.read_on(*range(2, 31))
+    rig.reader.go_back()
+    rig.badge("29")
+    # The extension reads what is open. It never loads or turns a page.
+    assert rig.visited == [] and rig.reader.url == ping(29)
+    rows = rig.rows()
+    assert sorted(rows) == list(range(1, 31))
+    assert all(row["body"] == prose(n).strip() for n, row in rows.items())
+    ui = rig.popup()
+    ui.get_by_text("30 chapters ready", exact=True).wait_for()
+    assert ui.locator("#watch").inner_text() == "Stop keeping chapters"
+    with ui.expect_download() as file:
+        ui.locator("#txt").click()
+    text = file.value.path().read_text()
+    assert file.value.suggested_filename == "novelping-the-journey-1-30.txt"
+    assert re.findall(r"Field note (\d+)\.", text) == [str(n) for n in range(1, 31)]
+
+
+@check
+def late_text_is_not_kept_under_the_heading_the_reader_opened(rig):
+    ui = rig.open(ping(1), {ping(1): ping_chapter(1, late=600)})
+    ui.locator("#watch").click()
+    rig.badge("1")
+    rig.read_on(*range(2, 7))
+    rows = rig.rows()
+    assert {n: row["body"] for n, row in rows.items()} == {n: prose(n).strip() for n in range(1, 7)}
+
+
+@check
+def skipped_chapters_are_reported_as_missing(rig):
+    ui = rig.open(ping(1), {ping(1): ping_chapter(1)})
+    ui.locator("#watch").click()
+    rig.badge("1")
+    # Turn two pages at once.
+    rig.reader.evaluate("""() => {
+        for (const n of [2, 3]) {
+            history.pushState(0, '', 'chapter-' + n + '-a-journey');
+            show(n);
+        }
+    }""")
+    rig.badge("3")
+    rig.read_on(4)
+    ui.get_by_text("Missing 2", exact=True).wait_for()
+    assert ui.locator("#txt").is_disabled() and sorted(rig.rows()) == [1, 3, 4]
+    rig.reader.goto(ping(1))
+    rig.badge("1")
+    rig.read_on(2)
+    ui.get_by_text("4 chapters ready", exact=True).wait_for()
+
+
+@check
+def keeping_stops_with_the_button_the_book_or_the_site(rig):
+    other = ping(1).replace("the-journey", "another-book")
+    pages = {ping(n): ping_chapter(n) for n in range(1, 9)}
+    pages |= {other: ping_chapter(1), "https://novelping.com/book/the-journey": "<h1>Book</h1>"}
+    pages[BOOK + "1"] = chapter(1)
+    ui = rig.open(ping(1), pages)
+    ui.locator("#watch").click()
+    rig.badge("1")
+    for address in (other, BOOK + "1", "https://novelping.com/book/the-journey"):
+        rig.reader.goto(address)
+        time.sleep(0.4)
+        assert sorted(rig.rows()) == [1] and rig.badge("") is None
+    rig.reader.goto(ping(2))
+    rig.badge("2")
+    ui.get_by_role("button", name="Stop keeping chapters").click()
+    ui.get_by_role("button", name="Keep chapters as I read").wait_for()
+    rig.badge("")
+    rig.reader.locator("#next").click()
+    rig.reader.wait_for_url(ping(3))
+    time.sleep(0.4)
+    assert sorted(rig.rows()) == [1, 2] and rig.badge("") is None
+    stored = rig.worker.evaluate("() => chrome.storage.session.get(null)")
+    assert not any(key.startswith("watch/") for key in stored), stored
+
+
+@check
+def notices_are_not_kept_while_reading(rig):
+    ad = """<iframe srcdoc="ad"></iframe><script>
+        setInterval(() => document.querySelector('iframe').srcdoc += '.', 90)</script>"""
+    pages = {ping(1): ping_chapter(1, outside=ad)}
+    pages[ping(2)] = "<title>Just a moment...</title><div class='cf-turnstile'></div>"
+    pages[ping(3)] = ping_chapter(3, outside="<p>Sign in to read Chapter 3</p>")
+    pages[ping(4)] = ping_chapter(4)
+    ui = rig.open(ping(1), pages)
+    ui.locator("#watch").click()
+    rig.badge("1")
+    for _ in range(40):  # Reloading ads do not start the chapter again.
+        rig.badge("1", timeout=0)
+        time.sleep(0.025)
+    for n, reason in ((2, "verification"), (3, "requires sign-in")):
+        rig.reader.goto(ping(n))
+        rig.badge("!")
+        ui.locator("#status").filter(has_text=reason).wait_for()
+    rig.reader.goto(ping(4))
+    rig.badge("4")
+    assert sorted(rig.rows()) == [1, 4] and ui.locator("#status").inner_text() == ""
+    # After the check, the same address shows the chapter.
+    rig.pages[ping(2)] = ping_chapter(2)
+    rig.reader.goto(ping(2))
+    rig.badge("2")
+
+
+@check
+def reading_goes_on_after_chrome_ends_the_worker(rig):
+    ui = rig.open(ping(1), {ping(1): ping_chapter(1)})
+    ui.locator("#watch").click()
+    rig.badge("1")
+    ui.close()
+    rig.kill_worker()
+    for n in (2, 3):
+        rig.reader.locator("#next").click()
+        rig.reader.wait_for_url(ping(n))
+        time.sleep(1)
+    ui = rig.popup()
+    ui.get_by_text("3 chapters ready", exact=True).wait_for()
+    assert ui.locator("#watch").inner_text() == "Stop keeping chapters"
+    # Clearing the book does not end reading. The next chapter starts it again.
+    ui.locator("#forget").click()
+    ui.locator("#forget").click()
+    ui.get_by_text("Book cleared.").wait_for()
+    rig.reader.locator("#next").click()
+    ui.get_by_text("Chapter 4 ready", exact=True).wait_for()
 
 
 if __name__ == "__main__":

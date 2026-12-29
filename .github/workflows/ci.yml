@@ -224,5 +224,7 @@ jobs:
         run: .venv/bin/python tools/check_chrome_stress.py
       - name: Check pages that once stopped a range or spoiled a file
         run: .venv/bin/python tools/check_chrome_edges.py
+      - name: Keep chapters with only the access a click on the icon gives
+        run: .venv/bin/python tools/check_chrome_access.py
       - name: Collect ten books while pages fail and the worker is killed
         run: .venv/bin/python tools/check_chrome_load.py
