@@ -37,7 +37,8 @@ function refresh() {
   const valid = validRange(first, last);
   const readable = !book.manual && valid;
   el('controls').hidden = !!book.manual;
-  el('range').hidden = !!book.manual && !chapters.size;
+  // Without a range to collect, there is nothing to set or save yet.
+  el('file').hidden = !!book.manual && !chapters.size;
   el('run').hidden = !!running;
   el('stop').hidden = !running;
   el('run').disabled = busy || !readable || !error;

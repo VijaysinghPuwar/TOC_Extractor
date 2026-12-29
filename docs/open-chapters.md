@@ -1,6 +1,6 @@
 # Open Chapters for Google Chrome
 
-[Download the Chrome extension (ZIP, version 2.6.17)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.17/TOC-Extractor-2.6.17-chrome-companion.zip)
+[Download the Chrome extension (ZIP, version 2.6.18)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.18/TOC-Extractor-2.6.18-chrome-companion.zip)
 
 Save chapters in one TXT using the Chrome tab where you already read the book. You can use the extension on its own. Only save material you have permission to keep.
 
@@ -67,7 +67,7 @@ On Fictionzone, use the chapter number in the heading. The long IDs in the addre
 
 **NovelPing** excludes book pages from automated scans. Open the readable chapters yourself, then use **Collect open tabs**. You can work in batches, close those tabs once kept and download a single continuous range later. **Collect range** is unavailable for NovelPing.
 
-GrisiaNovel's reader was checked on a live chapter. NovelPing's live layout remains unverified. If the extension cannot find a text area, select the full chapter text in the tab and click **Keep this chapter**.
+The GrisiaNovel and NovelPing readers were checked on live chapters. If the extension cannot find a text area, select the full chapter text in the tab and click **Keep this chapter**.
 
 ## If collection pauses
 

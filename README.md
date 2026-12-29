@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.17/TOC-Extractor-2.6.17-chrome-companion.zip"><strong>Download Chrome extension (ZIP)</strong></a> ·
+  <a href="https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.18/TOC-Extractor-2.6.18-chrome-companion.zip"><strong>Download Chrome extension (ZIP)</strong></a> ·
   <a href="#install-the-chrome-extension">Chrome setup</a> ·
   <a href="https://github.com/VijaysinghPuwar/TOC_Extractor/releases/latest"><strong>Download the desktop app</strong></a>
 </p>
@@ -27,7 +27,7 @@
 
 ### Install the Chrome extension
 
-1. [**Download Open Chapters v2.6.17 (ZIP)**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.17/TOC-Extractor-2.6.17-chrome-companion.zip) and unzip it into a folder you plan to keep.
+1. [**Download Open Chapters v2.6.18 (ZIP)**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.18/TOC-Extractor-2.6.18-chrome-companion.zip) and unzip it into a folder you plan to keep.
 2. In Google Chrome, enter `chrome://extensions` in the address bar.
 3. Turn on **Developer mode** and click **Load unpacked**.
 4. Select the extracted folder containing `manifest.json`.
@@ -62,14 +62,14 @@ Click **Updates**, then **Check for updates**. Daily checks on popup open are op
 
 ### Which sites work in Chrome?
 
-| Site | How to collect | Coverage through 2.6.17 |
+| Site | How to collect | Coverage through 2.6.18 |
 | --- | --- | --- |
 | FanMTL | Collect range | Live exports of 1 to 50 and 51 to 100, with 100 distinct chapters. |
 | MTL-Novel | Collect range | Live exports of both ranges. Chapter 21 was open when the second run began. |
 | Fictionzone Omniportal `fq` | Collect range | A live 50-chapter TXT checked for order and duplicates. Starting at chapter 40 was tested locally. |
 | FreeWebNovel | Collect range | Live progress through chapter 8. Full 50-chapter exports verified on simulated pages. |
 | GrisiaNovel | Collect range, experimental | A live chapter read in full. Ranges tested on simulated pages with the same layout. |
-| NovelPing | Keep this chapter or Collect open tabs | Manually opened chapters only. Tested on simulated pages. |
+| NovelPing | Keep this chapter or Collect open tabs | Manually opened chapters only. Two live chapters read in full. |
 
 If a site asks you to sign in or verify access, collection pauses. After the chapter is readable, choose the same range again to resume. **Keep this chapter** saves just the current page. **Collect open tabs** checks the chapters of this book that are already open in the same window.
 
@@ -122,7 +122,7 @@ Get the latest version from the
 
 | Platform | File to download |
 |---|---|
-| Google Chrome | [**Download the extension ZIP**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.17/TOC-Extractor-2.6.17-chrome-companion.zip) · [Installation steps](#install-the-chrome-extension) |
+| Google Chrome | [**Download the extension ZIP**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.18/TOC-Extractor-2.6.18-chrome-companion.zip) · [Installation steps](#install-the-chrome-extension) |
 | Mac with Apple silicon (M1 or newer) | `TOC-Extractor-...-macos-arm64.dmg` |
 | Mac with Intel | `TOC-Extractor-...-macos-x64.dmg` |
 | Windows 10 or 11 | `TOC-Extractor-...-windows-x64-setup.exe` |
@@ -596,6 +596,11 @@ nothing is overwritten. The log mentions it.
   address check. Closing that needs control the browser does not offer.
 
 ## Version history
+
+**2.6.18** (2026-12-29)
+
+- NovelPing chapters can now be kept. The extension called every open chapter unreadable.
+- The popup says why NovelPing has no chapter range.
 
 **2.6.17** (2026-12-29)
 
