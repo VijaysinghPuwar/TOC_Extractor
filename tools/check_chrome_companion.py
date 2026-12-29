@@ -32,10 +32,10 @@ def run(out: Path, site: str) -> None:
         )
         extension_id = worker.url.split("/")[2]
         book = "9007199254740993000"
-        base, file_format = {
-            "fictionzone": (f"https://fictionzone.net/omniportal/fq/{book}", "toc-open-fq-1"),
-            "novelping": ("https://novelping.com/book/the-journey", "toc-open-ping-1"),
-            "freewebnovel": ("https://freewebnovel.com/novel/the-journey", "toc-open-1"),
+        base = {
+            "fictionzone": f"https://fictionzone.net/omniportal/fq/{book}",
+            "novelping": "https://novelping.com/book/the-journey",
+            "freewebnovel": "https://freewebnovel.com/novel/the-journey",
         }[site]
         print("Checking", base, flush=True)
 
@@ -149,7 +149,7 @@ def run(out: Path, site: str) -> None:
         assert popup.locator("#missing").inner_text() == "Missing 50"
         assert popup.locator("#count").inner_text() == "49 kept on this device"
         assert "3 unreadable" in popup.locator("#status").inner_text()
-        assert not popup.locator("#bundle").is_enabled()
+        assert popup.locator("#txt").is_disabled()
         assert len(loads) == before
         popup.locator("#auto").click()
         assert popup.locator("#last").input_value() == "49"
@@ -161,7 +161,7 @@ def run(out: Path, site: str) -> None:
         popup.locator("#single").click()
         popup.get_by_text("50 chapters ready to download.").wait_for()
         print("After reopening", popup.locator("#missing").inner_text(), flush=True)
-        assert popup.locator("#bundle").is_enabled()
+        assert popup.locator("#bundle").count() == 0
         if portal:
             other = ctx.new_page()
             other.goto(addresses[54])
@@ -171,20 +171,21 @@ def run(out: Path, site: str) -> None:
             popup.get_by_text(re.compile(r"^Conflicting chapter")).wait_for()
             assert popup.locator("#count").inner_text() == "50 kept on this device"
         out.mkdir(parents=True, exist_ok=True)
-        for action in ("txt", "bundle"):
-            with popup.expect_download() as saved:
-                popup.locator("#" + action).click()
-            download = saved.value
-            download.save_as(out / download.suggested_filename)
-        bundle = json.loads(next(out.glob("*.tocbook")).read_text())
-        assert [r["number"] for r in bundle["chapters"]] == list(range(1, 51))
-        assert bundle["format"] == file_format
+        with popup.expect_download() as saved:
+            popup.locator("#txt").click()
+        download = saved.value
+        assert download.suggested_filename.endswith("-1-50.txt")
+        path = out / download.suggested_filename
+        download.save_as(path)
+        stored = worker.evaluate("() => chrome.storage.local.get(null)")
+        rows = sorted(
+            (row for row in stored.values() if "body" in row), key=lambda row: row["number"]
+        )
+        assert [r["number"] for r in rows] == list(range(1, 51))
         if portal:
-            assert bundle["slug"] == book
-            assert [r["chapterId"] for r in bundle["chapters"]] == [
-                str(int(book) + n) for n in range(1, 51)
-            ]
-        txt = next(out.glob("*.txt")).read_text()
+            assert book in download.suggested_filename
+            assert [r["chapterId"] for r in rows] == [str(int(book) + n) for n in range(1, 51)]
+        txt = path.read_text()
         assert "Secret" not in txt and "Share" not in txt
         assert all(txt.count(f"Field note {n}.") == 1 for n in range(1, 51))
         assert not failures, failures
@@ -213,7 +214,7 @@ def run(out: Path, site: str) -> None:
             popup.locator("#forget").click()
             popup.locator("#forget").click()
             popup.get_by_text("0 kept on this device").wait_for()
-        print("50 ordered chapters, TXT and bundle, no hidden or extra pages, local data cleared")
+        print("50 ordered chapters, one TXT, no hidden or extra pages, local data cleared")
         ctx.close()
 
 

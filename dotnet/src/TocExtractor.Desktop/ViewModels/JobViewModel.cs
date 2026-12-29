@@ -439,7 +439,7 @@ public sealed partial class JobViewModel : ObservableObject, IAsyncDisposable
                         or "mtl-novel.com" or "grisianovel.com" or "novelping.com"
                         || (uri.Host == "fictionzone.net" && uri.AbsolutePath.StartsWith("/omniportal/fq/", StringComparison.Ordinal))))
                 {
-                    reason += " If you can read chapters in regular Chrome, use Open Chapters and choose Import from Chrome here.";
+                    reason += " If you can read chapters in regular Chrome, use Open Chapters to save a TXT file.";
                 }
 
                 this.Fail(reason, keepStatus: true);

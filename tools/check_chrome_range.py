@@ -108,16 +108,16 @@ def grisia_chapter(n: int, *, obstacle: str = "") -> str:
 
 
 SITES = {
-    "fanmtl": (fan_address, fan_chapter, "toc-open-fanmtl-1", "the-journey"),
-    "mtl-novel": (mtl_address, mtl_chapter, "toc-open-mtl-1", "the-journey"),
-    "freewebnovel": (free_address, free_chapter, "toc-open-1", FREEBOOK),
-    "fictionzone": (portal_address, portal_chapter, "toc-open-fq-1", PORTAL),
-    "grisianovel": (grisia_address, grisia_chapter, "toc-open-grisia-1", "the-journey"),
+    "fanmtl": (fan_address, fan_chapter),
+    "mtl-novel": (mtl_address, mtl_chapter),
+    "freewebnovel": (free_address, free_chapter),
+    "fictionzone": (portal_address, portal_chapter),
+    "grisianovel": (grisia_address, grisia_chapter),
 }
 
 
 def run(out: Path, site: str, *, full_delay: bool = False) -> None:
-    address, chapter, file_format, slug = SITES[site]
+    address, chapter = SITES[site]
     portal = site == "fictionzone"
     print("Testing", address(1), flush=True)
     out.mkdir(parents=True, exist_ok=True)
@@ -239,24 +239,26 @@ def run(out: Path, site: str, *, full_delay: bool = False) -> None:
         assert len(ctx.pages) == 2
         if not portal:
             assert popup.locator("#source").inner_text().endswith("Chapter 50")
-        files = {}
-        for action in ("txt", "bundle"):
-            with popup.expect_download() as saved:
-                popup.locator("#" + action).click()
-            download = saved.value
-            files[action] = out / download.suggested_filename
-            download.save_as(files[action])
-        txt = files["txt"].read_text()
+        assert popup.locator("#bundle").count() == 0
+        with popup.expect_download() as saved:
+            popup.locator("#txt").click()
+        download = saved.value
+        assert download.suggested_filename.endswith("-1-50.txt")
+        path = out / download.suggested_filename
+        download.save_as(path)
+        txt = path.read_text()
         assert re.findall(r"Field note (\d+)\.", txt) == [str(n) for n in range(1, 51)]
         assert "ad" not in txt.splitlines()
-        bundle = json.loads(files["bundle"].read_text())
-        assert bundle["format"] == file_format and bundle["slug"] == slug
+        stored = background.evaluate("() => chrome.storage.local.get(null)")
+        rows = sorted(
+            (row for row in stored.values() if "body" in row), key=lambda row: row["number"]
+        )
+        assert [r["number"] for r in rows] == list(range(1, 51))
         if portal:
-            assert [r["chapterId"] for r in bundle["chapters"]] == [
+            assert [r["chapterId"] for r in rows] == [
                 address(n).split("/")[-1] for n in range(1, 51)
             ]
         else:
-            assert [r["number"] for r in bundle["chapters"]] == list(range(1, 51))
             for unwanted in ("Outer layout", "Invisible", "Sponsored item", "Next Chapter"):
                 assert unwanted not in txt
             assert txt.count("A journey") == 50
@@ -265,7 +267,7 @@ def run(out: Path, site: str, *, full_delay: bool = False) -> None:
                     "“Keep the last line.”\n[Final score]\n“Visit NovelPing for the full chapter.”"
                 )
                 assert txt.count(expected) == 50
-        print("Manual stop, resume, 50 in one TXT + bundle, no ad labels.", flush=True)
+        print("Manual stop, resume, 50 in one TXT, no ad labels.", flush=True)
         # Request a second range from inside, before or after the saved book.
         start = {
             "fanmtl": 50,

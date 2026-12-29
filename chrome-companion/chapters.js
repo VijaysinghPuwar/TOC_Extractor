@@ -55,28 +55,28 @@ export function readChapter(page, checking = false, allowSelection = false) {
 
 const sites = {
   'fictionzone.net': {
-    site: 'fictionzone', portal: true, storage: 'fictionzone/fq', format: 'toc-open-fq-1',
+    site: 'fictionzone', portal: true, storage: 'fictionzone/fq',
     content: ['.chapter-content-refresh__body', '.chapter-text'], headings: '.chapter-article-title, .hdr-chapter',
   },
   'freewebnovel.com': {
-    site: 'freewebnovel', storage: 'book', format: 'toc-open-1',
+    site: 'freewebnovel', storage: 'book',
     content: ['div#article', 'div.txt'], headings: 'span.chapter, h1, h2, .chapter-title',
   },
   'fanmtl.com': {
-    site: 'fanmtl', storage: 'fanmtl', format: 'toc-open-fanmtl-1',
+    site: 'fanmtl', storage: 'fanmtl',
     content: ['#chapter-article .chapter-content'], headings: '#chapter-article .titles h2, #chapter-article h2',
   },
   'mtl-novel.com': {
-    site: 'mtl-novel', storage: 'mtl-novel', format: 'toc-open-mtl-1',
+    site: 'mtl-novel', storage: 'mtl-novel',
     content: ['#chapter-reader #chapter-par'], headings: '#chapter-reader h1.main-title',
   },
   'grisianovel.com': {
-    site: 'grisianovel', storage: 'grisianovel', format: 'toc-open-grisia-1', selectable: true,
+    site: 'grisianovel', storage: 'grisianovel', selectable: true,
     content: ['[data-chapter-content]', '.chapter-content', '#chapter-content', '.reader-content', 'article .prose', 'main article'],
     headings: 'h1, h2, .chapter-title',
   },
   'novelping.com': {
-    site: 'novelping', storage: 'novelping', format: 'toc-open-ping-1', selectable: true, manual: true,
+    site: 'novelping', storage: 'novelping', selectable: true, manual: true,
     content: ['#chapter-content', '.chapter-content', '#chapter-container', '.chapter-body', 'main article'],
     headings: 'h1, h2, .chapter-title',
   },

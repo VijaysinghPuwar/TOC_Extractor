@@ -5,8 +5,9 @@
 <link rel="stylesheet" href="popup.css">
 <header>
   <strong><img src="icons/32.png" srcset="icons/48.png 2x" alt="" width="24" height="24">TOC Extractor</strong>
-  <span>Open Chapters</span>
+  <button class="link" id="updates">Updates</button>
 </header>
+<div id="reader">
 <h1 id="book">Looking for a book…</h1>
 <p id="source">Open a book on FreeWebNovel, Fictionzone (fq), FanMTL, MTL-Novel, GrisiaNovel or NovelPing in this tab.</p>
 <main hidden>
@@ -31,9 +32,53 @@
       <p id="missing" aria-live="polite"></p>
       <button id="auto" class="link" hidden>Use kept range</button>
     </div>
-    <div class="row"><button id="txt">Save TXT</button><button id="bundle" class="light">Save for desktop</button></div>
+    <div class="row options">
+      <button id="options" class="link">TXT options</button>
+      <span id="summary"></span>
+    </div>
+    <button id="txt">Save TXT</button>
   </section>
 </main>
 <p role="status" aria-live="polite" id="status"></p>
+</div>
+<div id="preferences" hidden>
+  <h1>TXT options</h1>
+  <label class="check"><input type="checkbox" id="storyOnly">Story text only</label>
+  <p>Omit chapter numbers, titles and divider lines.</p>
+  <label class="check"><input type="checkbox" id="askWhere">Ask where to save each TXT</label>
+  <p>Choose the filename and folder in Chrome’s Save As dialog.</p>
+  <section>
+    <div class="row"><strong id="site"></strong><button id="reset" class="link">Clear rules</button></div>
+    <label for="phrases">Remove words or phrases, one per line</label>
+    <textarea id="phrases" rows="3" maxlength="8000" spellcheck="false" placeholder="Read more on Example"></textarea>
+    <label class="check"><input type="checkbox" id="wholeLines">Only remove matching whole lines</label>
+    <p>Matches ignore case. Your stored chapters stay unchanged.</p>
+    <details id="suggestions" hidden>
+      <summary>Review repeated lines</summary>
+      <div id="lines"></div>
+    </details>
+    <p id="preview" role="status"></p>
+    <div class="row"><button id="cancel" class="light">Cancel</button><button id="apply">Save options</button></div>
+  </section>
+</div>
+<div id="updatePanel" hidden>
+  <h1>Extension updates</h1>
+  <p id="installed"></p>
+  <button id="check">Check for updates</button>
+  <p id="updateStatus" role="status"></p>
+  <a id="downloadUpdate" target="_blank" rel="noopener noreferrer" hidden></a>
+  <label class="check"><input id="daily" type="checkbox">Check daily when I open the extension</label>
+  <p>Checks the latest public GitHub release. Your books and reading history stay on this device.</p>
+  <section>
+    <strong>Install a downloaded update</strong>
+    <ol>
+      <li>Keep Developer mode on. Finish or stop all collections.</li>
+      <li>Unzip the download and copy its contents into the folder you originally loaded in Chrome.</li>
+      <li>Reload the extension, then check the installed version here. Removing it clears your saved books.</li>
+    </ol>
+    <button id="reload" class="light">Reload extension</button>
+    <p><a id="releases" target="_blank" rel="noopener noreferrer">GitHub releases</a></p>
+  </section>
+</div>
 <script type="module" src="popup.js"></script>
 </html>

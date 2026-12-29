@@ -1,6 +1,6 @@
 # Open Chapters for Google Chrome
 
-[Download the Chrome extension (ZIP, version 2.6.15)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.15/TOC-Extractor-2.6.15-chrome-companion.zip)
+[Download the Chrome extension (ZIP, version 2.6.16)](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.16/TOC-Extractor-2.6.16-chrome-companion.zip)
 
 Save chapters in one TXT using the Chrome tab where you already read the book. You can use the extension on its own. Only save material you have permission to keep.
 
@@ -11,7 +11,13 @@ Save chapters in one TXT using the Chrome tab where you already read the book. Y
 3. Click **Load unpacked** and select the folder containing `manifest.json`.
 4. Open Chrome's Extensions menu and pin **TOC Extractor · Open Chapters**.
 
-**Already installed?** Finish your current range and save your files first. Copy the new files, including the `icons` folder, into the folder you originally loaded. On `chrome://extensions`, click **Reload** on the Open Chapters card. Removing the extension deletes chapters stored in Chrome.
+**Already installed?** Leave **Developer mode** on. Finish your current range and save your files first. Copy the new files, including the `icons` folder, into the folder you originally loaded. On `chrome://extensions`, click **Reload** on the Open Chapters card. Removing the extension deletes chapters stored in Chrome.
+
+## Check for updates
+
+Open **Updates** in the popup, then choose **Check for updates**. You can enable daily checks when you open the extension. Each check requests the latest public GitHub release without sending book details or signing you into GitHub. A download link appears only for a newer stable release with the expected extension ZIP.
+
+Leave **Developer mode** on and finish or stop your collections. Unzip the update into the original folder, replacing the old files. Choose **Reload extension** and verify the installed version. You can also use **Reload** on `chrome://extensions`. Chrome [distributes automatic updates through the Chrome Web Store](https://developer.chrome.com/docs/extensions/how-to/distribute). For this unpacked ZIP, the copy and reload steps are manual.
 
 ## Save chapters 1–50 as one TXT
 
@@ -25,6 +31,20 @@ Save chapters in one TXT using the Chrome tab where you already read the book. Y
 | <img src="images/collect-range.png" width="350" alt="First 1 and Last 50 with the Collect range button enabled"> | <img src="images/save-txt.png" width="350" alt="50 chapters ready with Save TXT enabled in dark mode"> |
 
 **Keep this chapter** stores only the page in front of you. **Collect open tabs** reads already loaded chapters of the same book in this window. Approve the site permission if prompted and keep the popup open during that check. Choose **Collect range** to follow the site's visible **Next** control in one tab.
+
+## TXT options
+
+Select **TXT options** above **Save TXT**. Choose **Save options** to remember your changes, then **Save TXT** to download one file.
+
+| Customize the file | Check for an update |
+| --- | --- |
+| <img src="images/txt-options.png" width="350" alt="Story only and Save As selected with a matching line in the cleanup preview"> | <img src="images/updates.png" width="350" alt="Installed version, manual check, daily checks and reload controls"> |
+
+- **Story text only** leaves a blank line between chapters. Turn it off to include chapter numbers, titles and dividers.
+- **Ask where to save each TXT** lets you change the name and folder for each file. Allow Chrome's optional downloads permission when saving this setting. Canceling the dialog leaves your chapters intact. With this option off, Chrome follows your usual download settings.
+- **Cleanup** remembers separate rules for each site. Select a line under **Review repeated lines** or type up to 100 phrases, one per line. Punctuation is literal and matching ignores case. For example, `Example.com` matches `EXAMPLE.COM` and leaves `ExampleXcom` alone.
+- **Only remove matching whole lines** keeps a phrase if it occurs within a longer sentence. Repeated dialogue can be intentional, so review the example and match count before saving. No suggestion is applied automatically.
+- **Clear rules** followed by **Save options** restores unfiltered exports. The original chapters stay on the device. If cleanup empties a chapter or creates duplicate text, adjust the rules before downloading.
 
 ## Save 51–100 from another chapter
 
@@ -58,8 +78,7 @@ GrisiaNovel and NovelPing were checked against public links and simulated chapte
 
 ## Storage and limits
 
-- One range runs at a time, with up to 1,000 chapters per file. The collector waits for the page to settle, saves each chapter locally and waits five seconds before following **Next**. It cannot complete verification or unlock chapters.
-- **Save for desktop** creates a `.tocbook`. Use **Import from Chrome** in [TOC Extractor 2.6.15](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/tag/v2.6.15) to read it or save a PDF. Desktop imports are limited to 16 MB per file. Use smaller ranges for large imports.
+- Collect up to 1,000 chapters per file. Run different books in separate tabs or windows. Each book and tab can have one collection at a time. Stopping one leaves the others running. Tabs on the same site share a delay between navigations. The collector waits for the page to settle, saves each chapter locally and waits five seconds before following **Next**. It cannot complete verification or unlock chapters.
 - The companion uses the selected tab. It does not request your credentials, cookies or browsing history. **Collect open tabs** requests site access and releases newly granted access when the check finishes. Review the permission in Chrome if you close that popup early.
 - Chapters stay in extension storage on this device. The extension requests `unlimitedStorage` for large books. To remove saved chapters, choose **Clear book** and **Confirm clear**. Downloaded files remain on disk.
 

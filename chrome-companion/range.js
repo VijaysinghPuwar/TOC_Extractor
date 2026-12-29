@@ -1,11 +1,24 @@
 import {bookAt, bookPrefix, chapterPage, cleanStored, readChapter, validRange} from './chapters.js';
 
-// One reader tab at a time. Each chapter is committed before its Next button
-// is used. Closing the popup doesn't cancel the job or lose its checkpoint.
+// Each book owns one reader tab and one progress record across all windows.
 const chapterPause = 5000;
 const sampleDelay = 1000;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-let active;
+const active = new Map();
+const nextVisit = new Map();
+
+// Reserve navigation slots across all tabs sharing a site. No parallel
+// bursts when several books finish reading at the same time.
+async function pace(job) {
+  checkRunning(job);
+  const now = Date.now();
+  const at = Math.max(now, nextVisit.get(job.storage) || 0);
+  nextVisit.set(job.storage, at + chapterPause);
+  for (let left = at - now; left > 0; left = at - Date.now()) {
+    await delay(Math.min(left, 1000));
+    checkRunning(job);
+  }
+}
 
 // Runs in the selected tab. Only use reader controls for this book.
 function followChapter(page, step = 1) {
@@ -93,8 +106,8 @@ async function inject(job, func, ...args) {
 
 async function report(job, message, running = true) {
   const {origin, slug, first, last, tabId, through} = job;
-  const state = {origin, slug, first, last, tabId, through, message, running};
-  await chrome.storage.session.set({progress: state});
+  const state = {origin, slug, first, last, tabId, through, message, running, storage: job.storage};
+  await chrome.storage.session.set({['progress/' + bookPrefix(job)]: state});
   const text = running ? String(through - first + 1) : through === last ? 'OK' : '!';
   await chrome.action.setBadgeText({tabId, text}).catch(() => {});
 }
@@ -141,6 +154,7 @@ async function findStart(job, target) {
   while (current.row?.number !== target) {
     const {page, row} = current;
     await report(job, 'Finding chapter ' + target + (row ? ' from chapter ' + row.number : '') + '…');
+    await pace(job);
     const result = await inject(job, openStart, page, target, previousId || null);
     previousId = null;
     if (result === 'changed') throw new Error('The tab changed. Reopen this book to resume.');
@@ -160,6 +174,7 @@ async function findStart(job, target) {
     const step = Math.sign(target - row?.number);
     if (row && page.portal) {
       await delay(chapterPause);
+      await pace(job);
       if (await inject(job, followChapter, page, step)) {
         current = await settledChapter(job, row.number + step, page.path, new Set());
         continue;
@@ -207,6 +222,7 @@ async function collectRange(job) {
     const expected = row.number + 1;
     await report(job, 'Kept through chapter ' + row.number + '. Next is ' + expected + '.');
     await delay(chapterPause);
+    await pace(job);
     const current = await inject(job, readChapter, page, true);
     if (current?.blocked) throw new Error(current.blocked);
     if (current?.number !== row.number || current.body !== row.body) {
@@ -221,9 +237,17 @@ async function collectRange(job) {
 
 chrome.runtime.onMessage.addListener((request, sender, reply) => {
   if (sender.url !== chrome.runtime.getURL('popup.html')) return;
+  if (request.action === 'reload') {
+    if (active.size) return reply({error: 'Finish or stop all collections before reloading.'});
+    reply({ok: true});
+    chrome.runtime.reload();
+    return;
+  }
   const book = bookAt(request.address);
+  const key = book && bookPrefix(book);
   if (request.action === 'stop') {
-    if (active && book?.origin === active.origin && book.slug === active.slug) active.stopped = true;
+    const job = active.get(key);
+    if (job) job.stopped = true;
     reply({ok: true});
     return;
   }
@@ -233,20 +257,30 @@ chrome.runtime.onMessage.addListener((request, sender, reply) => {
     reply({error: 'This site supports open chapters only.'});
     return;
   }
-  if (active || !Number.isInteger(tabId) || !book || !validRange(first, last)) {
-    reply({error: active ? 'Stop the other collection first.' : 'Choose 1 to 1,000 chapters.'});
+  if (!Number.isInteger(tabId) || !book || !validRange(first, last)) {
+    reply({error: 'Choose 1 to 1,000 chapters.'});
+    return;
+  }
+  if (active.has(key) || [...active.values()].some(job => job.tabId === tabId)) {
+    reply({error: 'This book or tab is already collecting. Use a different book in another tab.'});
     return;
   }
   const job = {tabId, origin: book.origin, storage: book.storage, slug: book.slug, first, last, through: first - 1};
-  active = job;
+  active.set(key, job);
   reply({ok: true});
   collectRange(job)
-    .then(() => report(job, 'Complete. Click Save TXT for one file.', false),
-          error => report(job, 'Paused. ' + error.message, false))
-    .finally(() => { active = null; });
+    .then(() => 'Complete. Click Save TXT for one file.', error => 'Paused. ' + error.message)
+    .then(message => {
+      active.delete(key);
+      return report(job, message, false);
+    });
 });
 
 // Never restart navigation automatically after a worker or browser restart.
-chrome.storage.session.get('progress').then(({progress}) => {
-  if (progress?.running && !active) report(progress, 'Interrupted. Open the next chapter to resume.', false);
+chrome.storage.session.get(null).then(states => {
+  for (const [key, state] of Object.entries(states)) {
+    if (key.startsWith('progress/') && state.running && !active.has(bookPrefix(state))) {
+      report(state, 'Interrupted. Choose Collect range to resume.', false);
+    }
+  }
 });
