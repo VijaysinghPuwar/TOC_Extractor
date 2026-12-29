@@ -216,6 +216,7 @@ def run(books, kills, timeout):
                 reasons["interrupted" if interrupted else known[0]] += 1
                 # Open the first missing chapter, as the message asks, and resume.
                 target = state["through"] + 1
+                book.seen.add(target)  # Readers resume once the page is readable.
                 visits[book.site] += 1
                 readers[index].goto(book.address(target))
                 panels[index].locator("#run:enabled").click()

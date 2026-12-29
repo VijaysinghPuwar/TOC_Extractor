@@ -67,7 +67,7 @@ On Fictionzone, use the chapter number in the heading. The long IDs in the addre
 
 **NovelPing** excludes book pages from automated scans. Open the readable chapters yourself, then use **Collect open tabs**. You can work in batches, close those tabs once kept and download a single continuous range later. **Collect range** is unavailable for NovelPing.
 
-GrisiaNovel's reader was checked on live chapters. NovelPing's live layout remains unverified. If the extension cannot find a text area, select the full chapter text in the tab and click **Keep this chapter**.
+GrisiaNovel's reader was checked on a live chapter. NovelPing's live layout remains unverified. If the extension cannot find a text area, select the full chapter text in the tab and click **Keep this chapter**.
 
 ## If collection pauses
 

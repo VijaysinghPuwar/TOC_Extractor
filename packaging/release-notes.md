@@ -1,19 +1,21 @@
-[**Download Open Chapters for Chrome (ZIP)**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.16/TOC-Extractor-2.6.16-chrome-companion.zip) · [Setup guide with screenshots](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.16/docs/open-chapters.md)
+[**Download Open Chapters for Chrome (ZIP)**](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.17/TOC-Extractor-2.6.17-chrome-companion.zip) · [Setup guide with screenshots](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.17/docs/open-chapters.md)
 
-## What changed in 2.6.16
+## What changed in 2.6.17
 
-Open Chapters for Chrome now exports a single **TXT**. Go to **TXT options** above **Save TXT**.
+Update if you use the Chrome extension, especially on Fictionzone or GrisiaNovel. The desktop app has no changes besides the version number.
 
-- Choose **Story text only** to leave out chapter numbers, titles and dividers.
-- Enable **Ask where to save each TXT** to choose a folder and filename. Chrome requests the optional downloads permission.
-- Preview repeated lines and remove specific words or phrases per site. You can change the rules and export again without reloading the chapters.
-- Collect different books in separate tabs or windows. Each has its own progress and Stop button. Tabs on one site share a delay.
+- **Wrong text under a heading.** On Fictionzone, the first chapter of a range could be saved with the previous chapter's text. If you collected a range there with an earlier version, check its first chapter. To replace it, open that chapter and click **Keep this chapter**, then save the TXT again.
+- **GrisiaNovel chapters can be read.** The site splits each chapter in two. The extension now finds and saves both halves.
+- **Fewer false stops.** A chapter titled "Access Denied", a character who logs in, or an ad that never loads no longer ends a range.
+- **Gaps fill quickly.** Only the missing chapters are opened.
+- **Shortened chapters are refused.** If a site cuts its paragraphs short, collection pauses instead of saving them.
+- **A shorter popup.** Less text, clearer messages when collection pauses, and a faster **Stop**.
 
 **First install** — Unzip the download. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`.
 
-**Updating** — Keep **Developer mode** on. Finish or stop all collections. Replace the files in your original folder and click **Reload** on the extension card. Removing it clears saved books. Starting with this version, **Updates** can check GitHub on demand or daily when you open the popup. Installing the new files still requires a manual copy and reload.
+**Updating** — Keep **Developer mode** on. Finish or stop all collections. Replace the files in your original folder and click **Reload** on the extension card. Removing it clears saved books. **Updates** in the popup can check GitHub for you. Installing the new files still requires a manual copy and reload.
 
-[See the test results and limits](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.16/docs/2.6.16-tests.md)
+[See the test results and limits](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.17/docs/2.6.17-tests.md)
 
 ## Download
 
@@ -22,7 +24,7 @@ Open Chapters for Chrome now exports a single **TXT**. Go to **TXT options** abo
 | Mac with Apple silicon (M1 or newer) | `TOC-Extractor-*-macos-arm64.dmg` |
 | Mac with Intel | `TOC-Extractor-*-macos-x64.dmg` |
 | Windows 10 or 11 | `TOC-Extractor-*-windows-x64-setup.exe` |
-| Open Chapters for Google Chrome | [Download the extension ZIP](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.16/TOC-Extractor-2.6.16-chrome-companion.zip) |
+| Open Chapters for Google Chrome | [Download the extension ZIP](https://github.com/VijaysinghPuwar/TOC_Extractor/releases/download/v2.6.17/TOC-Extractor-2.6.17-chrome-companion.zip) |
 
 On Mac, open the DMG and drag TOC Extractor to Applications. The app is not notarized. If macOS blocks the first launch, use System Settings > Privacy & Security > Open Anyway.
 
@@ -30,6 +32,10 @@ On Windows, run the installer. It adds TOC Extractor to the Start menu without r
 
 <details>
 <summary>Earlier releases</summary>
+
+## What changed in 2.6.16
+
+Chrome exports a single TXT with optional titles, cleanup rules per site and a Save As option. Different books can be collected at the same time. [Read the 2.6.16 test record](https://github.com/VijaysinghPuwar/TOC_Extractor/blob/v2.6.16/docs/2.6.16-tests.md).
 
 ## What changed in 2.6.15
 

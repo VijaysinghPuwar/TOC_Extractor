@@ -68,7 +68,7 @@ Click **Updates**, then **Check for updates**. Daily checks on popup open are op
 | MTL-Novel | Collect range | Live exports of both ranges. Chapter 21 was open when the second run began. |
 | Fictionzone Omniportal `fq` | Collect range | A live 50-chapter TXT checked for order and duplicates. Starting at chapter 40 was tested locally. |
 | FreeWebNovel | Collect range | Live progress through chapter 8. Full 50-chapter exports verified on simulated pages. |
-| GrisiaNovel | Collect range, experimental | Two live chapters read in full. Ranges tested on pages with the same layout. |
+| GrisiaNovel | Collect range, experimental | A live chapter read in full. Ranges tested on simulated pages with the same layout. |
 | NovelPing | Keep this chapter or Collect open tabs | Manually opened chapters only. Tested on simulated pages. |
 
 If a site asks you to sign in or verify access, collection pauses. After the chapter is readable, choose the same range again to resume. **Keep this chapter** saves just the current page. **Collect open tabs** checks the chapters of this book that are already open in the same window.
@@ -599,8 +599,8 @@ nothing is overwritten. The log mentions it.
 
 **2.6.17** (2026-12-29)
 
-- Fixes a Chrome bug that could save a chapter with the previous chapter's text on Fictionzone.
-- GrisiaNovel works again. The extension now reads both halves of each chapter.
+- Fixes a Chrome bug on Fictionzone that could save the first chapter of a range with the previous chapter's text.
+- GrisiaNovel chapters can now be read, including the second half of each one.
 - Titles such as "Access Denied" no longer stop a range. Ranges with gaps open only the missing chapters.
 - A shorter popup, with clearer messages when collection pauses.
 
